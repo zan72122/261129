@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>261129</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body {
+    font-family: system-ui, sans-serif;
+    background: linear-gradient(160deg, #ffe3f1 0%, #e3f2ff 55%, #fff7d6 100%);
+    min-height:100%;
+    padding: 18px;
+  }
+  .grid {
+    display:grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+  @media (max-width: 700px) {
+    .grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    body { padding: 12px; }
+  }
+  a.tile {
+    display:block;
+    border-radius: 22px;
+    overflow:hidden;
+    border: 5px solid #ffffff;
+    box-shadow: 0 8px 20px rgba(90,60,120,.22);
+    transition: transform .12s ease;
+    background:#fff;
+  }
+  a.tile:active { transform: scale(.95); }
+  a.tile img {
+    display:block;
+    width:100%;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    pointer-events:none;
+  }
+</style>
+</head>
+<body>
+  <div class="grid" id="grid"></div>
+<script>
+  var grid = document.getElementById('grid');
+  for (var i = 1; i <= 16; i++) {
+    var n = (i < 10 ? '0' : '') + i;
+    var a = document.createElement('a');
+    a.className = 'tile';
+    a.href = 'games/g' + n + '/index.html';
+    var img = document.createElement('img');
+    img.src = 'assets/g' + n + '.jpg';
+    img.alt = '';
+    a.appendChild(img);
+    grid.appendChild(a);
+  }
+</script>
+</body>
+</html>
