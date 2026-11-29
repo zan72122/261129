@@ -221,7 +221,9 @@ void main(){
   vec4 p = uInvVP * vec4(vUv*2.0-1.0, 1.0, 1.0);
   vec3 d = normalize(p.xyz/p.w - uCamPos);
   float h = d.y;
-  vec3 c = mix(uHorizon, uZenith, pow(clamp(h*1.7+0.04, 0.0, 1.0), 0.62));
+  /* diorama sky: the gradient follows the screen as well as the true elevation */
+  float t = clamp(max(h * 1.7 + 0.04, 0.0) + smoothstep(0.42, 1.0, vUv.y) * 0.85, 0.0, 1.0);
+  vec3 c = mix(uHorizon, uZenith, pow(t, 0.75));
   float s = max(dot(d, uSunDir), 0.0);
   c += vec3(1.0,0.97,0.9) * (pow(s, 8.0)*0.18 + pow(s, 64.0)*0.35);
   o = vec4(c, 1.0);

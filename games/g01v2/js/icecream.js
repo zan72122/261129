@@ -60,7 +60,7 @@ class Tower {
       sq: 0.55, sqv: 0, wob: 0.035, melt: 0, seed: Math.random() * 6.28, spin: Math.random() * 6.28,
       m: M4.create(), deform: new Float32Array(8), age: 0, dripT: 2 + Math.random() * 4,
     };
-    if (impactVel) { nd.tv[0] += impactVel[0] * 0.6; nd.tv[1] += impactVel[2] * 0.6; }
+    if (impactVel) { const w = 0.6 / (1 + i * 0.05); nd.tv[0] += impactVel[0] * w; nd.tv[1] += impactVel[2] * w; }
     this.nodes.push(nd);
     // impulse down the stack
     for (let k = i - 1; k >= 0 && k >= i - 6; k--) { this.nodes[k].sqv -= 2.6 / (1 + (i - k)); this.nodes[k].wob += 0.012 / (1 + (i - k)); }
@@ -138,12 +138,12 @@ class Tower {
         const parT = i ? this.nodes[i - 1].tilt : b.tilt;
         const parV = i ? this.nodes[i - 1].tv : b.tv;
         const height = (i + 1);
-        const k = 95 / (1 + n * 0.015), c = 4.2;
+        const k = 95 / (1 + n * 0.015), c = 1.25 * Math.sqrt(k);
         for (let ax = 0; ax < 2; ax++) {
-          let a = -k * (nd.tilt[ax] - parT[ax]) - c * (nd.tv[ax] - parV[ax]) - 1.8 * nd.tilt[ax];
+          let a = -k * (nd.tilt[ax] - parT[ax]) - c * (nd.tv[ax] - parV[ax]) - (2.6 + Math.min(4, n * 0.12)) * nd.tilt[ax] - (1.6 + Math.min(4, n * 0.04)) * nd.tv[ax];
           a += -(ax === 0 ? acc[0] : acc[2]) * 0.022 * Math.min(height, 12) / (1 + i * 0.05);
           a += (ax === 0 ? wind[0] : wind[2]) * 0.9 * Math.min(height, 20) * 0.08;
-          a += nd.tilt[ax] * 3.5 * Math.min(1, n / 25);     // tall towers are floppier
+          a += nd.tilt[ax] * 1.4 * Math.min(1, n / 25);     // tall towers are floppier
           nd.tv[ax] += a * h;
         }
       }
@@ -161,7 +161,7 @@ class Tower {
       for (let i = 0; i < n; i++) {
         const nd = this.nodes[i];
         nd.tilt[0] += nd.tv[0] * h; nd.tilt[1] += nd.tv[1] * h;
-        nd.tilt[0] = V.clamp(nd.tilt[0], -1.2, 1.2); nd.tilt[1] = V.clamp(nd.tilt[1], -1.2, 1.2);
+        nd.tilt[0] = V.clamp(nd.tilt[0], -0.7, 0.7); nd.tilt[1] = V.clamp(nd.tilt[1], -0.7, 0.7);
       }
     }
     // squash springs, wobble, melt

@@ -48,8 +48,9 @@ function addFlower(x, z, type, grow) {
 {
   const r = V.rng(77);
   let tries = 0;
-  while (flowers.length < 95 && tries++ < 3000) {
-    const x = -16 + r() * 30, z = -12 + r() * 22;
+  while (flowers.length < 150 && tries++ < 5000) {
+    const front = flowers.length < 60;
+    const x = front ? -9 + r() * 15 : -16 + r() * 30, z = front ? 3 + r() * 7 : -12 + r() * 22;
     if (!okSpot(x, z)) continue;
     const t = Math.floor(r() * FLOWER_TYPES.length);
     addFlower(x, z, t, false);
@@ -100,12 +101,14 @@ G.tubs = [];
   const pots = [R.mesh(V.buildFlowerPot(5)), R.mesh(V.buildFlowerPot(6))];
   const ly = W.ledgeY, lz = 0.05;
   const place = (mesh, x, y, z, ry, s) => { const m = M4.create(); M4.compose(m, x, y, z, 0, ry || 0, 0, s || 1, s || 1, s || 1); props.push({ mesh, model: m }); };
-  place(pots[0], -0.45, ly, lz + 0.05, 0.3, 1);
-  place(bigCone, 0.15, ly, lz - 0.05, 0, 1);
-  place(cup[0], 0.62, ly, lz + 0.1, 0.4, 1);
-  place(bigCone, 1.05, ly, lz - 0.1, 0.5, 0.85);
-  place(cup[1], 1.42, ly, lz + 0.12, -0.3, 0.9);
-  place(pots[1], -0.4, W.counter.h, W.counter.z1 - 0.25, 0, 0.8);
+  const ox = W.opening.x0;
+  place(pots[0], ox + 0.55, ly, lz + 0.05, 0.3, 1.2);
+  place(bigCone, ox + 1.1, ly, lz - 0.05, 0, 1.5);
+  place(cup[0], ox + 1.6, ly, lz + 0.1, 0.4, 1.35);
+  place(bigCone, ox + 2.1, ly, lz - 0.1, 0.5, 1.25);
+  place(cup[1], ox + 2.6, ly, lz + 0.12, -0.3, 1.3);
+  place(cup[2], ox + 3.05, ly, lz + 0.05, 0.2, 1.2);
+  place(pots[1], W.counter.x1 - 0.3, W.counter.h, W.counter.z1 - 0.3, 0, 1.0);
   for (const sh of W.shelves) {
     for (let x = W.opening.x0 + 0.3; x < W.opening.x1 - 0.2; x += 0.55) {
       const r = rnd();
@@ -1082,7 +1085,7 @@ function frame(now) {
   R.setCamera(c.eye, c.tgt, c.fovy, c.aspect, 0.5, 500);
   { const fx = c.tgt[0] - c.eye[0], fz = c.tgt[2] - c.eye[2], l = Math.hypot(fx, fz); R.env.curveDir = [fx / l, fz / l]; }
   const focus = v3.dist(c.eye, [-0.8, 1.4, 3.0]);
-  R.env.dof = [focus, 7.5 * cam.zoom, 42 * cam.zoom, 7 * cam.zoom];
+  R.env.dof = [focus, 7.5 * cam.zoom, 60 * cam.zoom, 9 * cam.zoom];
   R.env.fog[0] = 22 * cam.zoom;
   const lc = [-0.8 + (cam.zoom - 1) * 0.5, 1.5 + (cam.zoom - 1) * 4, 1.5];
   R.setLight(lc, 13 * Math.max(1, cam.zoom * 0.9), 90);

@@ -208,22 +208,25 @@ V.buildWorld = function (R) {
 
   /* ---------------- awning (big scalloped tiles) over the right section ---------------- */
   const AX0 = LX1 - 0.15, AX1 = SX1 + 0.2;
-  const AROWS = 3;
-  W.awning = { x0: AX0, x1: AX1, y: EAVE - 0.9, z: SZ1 + 1.6 };
+  const AROWS = 4;
+  W.awning = { x0: AX0, x1: AX1, y: EAVE - 1.0, z: SZ1 + 1.7 };
   for (let r = 0; r < AROWS; r++) {
-    const yTop = EAVE - 0.08 - r * 0.27;
-    const z0 = SZ1 - 0.1 + r * 0.5, z1 = z0 + 0.62;
-    const tw = 0.56;
+    const yTop = EAVE - 0.06 - r * 0.24;
+    const z0 = SZ1 - 0.1 + r * 0.42, z1 = z0 + 0.55;
+    const tw = 0.64;
     let i = 0;
-    for (let x = AX0 + (r & 1) * tw * 0.5 - (r & 1 ? tw : 0); x < AX1 - 0.05; x += tw, i++) {
+    for (let x = AX0 - (r & 1) * tw * 0.5; x < AX1 - 0.05; x += tw, i++) {
       const x0 = Math.max(x, AX0), x1 = Math.min(x + tw, AX1);
-      if (x1 - x0 < 0.18) continue;
+      if (x1 - x0 < 0.2) continue;
       const light = ((i + r) & 1) === 0;
       const c = light ? V.varyHex(PAL.awnLight, 0.025, rnd()) : V.varyHex(r === AROWS - 1 ? PAL.awnCyan : PAL.awnMid, 0.035, rnd());
-      rf.add(x0 + 0.025, yTop - 0.26, z0, x1 - 0.025, yTop, z1, c, { mat: MAT.tile });
+      rf.add(x0 + 0.02, yTop - 0.2, z0, x1 - 0.02, yTop, z1, c, { mat: MAT.tile });
+      // rounded front lip of each shingle
+      rf.add(x0 + 0.08, yTop - 0.27, z1 - 0.16, x1 - 0.08, yTop - 0.19, z1 - 0.02, c, { mat: MAT.tile });
       if (r === AROWS - 1) {
-        rf.add(x0 + 0.07, yTop - 0.44, z1 - 0.24, x1 - 0.07, yTop - 0.24, z1 - 0.02, c, { mat: MAT.tile });
-        rf.add(x0 + 0.15, yTop - 0.54, z1 - 0.2, x1 - 0.15, yTop - 0.42, z1 - 0.05, c, { mat: MAT.tile });
+        rf.add(x0 + 0.05, yTop - 0.4, z1 - 0.2, x1 - 0.05, yTop - 0.26, z1 - 0.03, c, { mat: MAT.tile });
+        rf.add(x0 + 0.13, yTop - 0.5, z1 - 0.18, x1 - 0.13, yTop - 0.39, z1 - 0.04, c, { mat: MAT.tile });
+        rf.add(x0 + 0.22, yTop - 0.56, z1 - 0.15, x1 - 0.22, yTop - 0.49, z1 - 0.05, c, { mat: MAT.tile });
       }
     }
   }
@@ -232,7 +235,7 @@ V.buildWorld = function (R) {
   const roofTile = (x0, y0, z0, x1, y1, z1) => rf.add(x0, y0, z0, x1, y1, z1, V.varyHex(pick(PAL.roof, rnd()), 0.03, rnd()), { mat: MAT.tile, sub: 0.8 });
   const cube = (x, y, z, q) => rf.add(x, y, z, x + q * 1.6, y + q * 1.3, z + q * 1.5, pick(PAL.roofCube, rnd()), { mat: MAT.tile });
   // main roof over the right section: rows parallel to X stepping down toward the front
-  const RIDGE = EAVE + 2.15, ROWS = 6;
+  const RIDGE = EAVE + 2.15, ROWS = 7;
   const zRidge = -2.1, zEave = SZ1 + 0.95;
   const MX0 = SX0 - 0.35, MX1 = SX1 + 0.4;
   W.roof = { ridge: RIDGE, zEave };
@@ -244,7 +247,7 @@ V.buildWorld = function (R) {
     for (let x = rx0 - off; x < MX1 - 0.05; x += tw) {
       const x0 = Math.max(x, rx0), x1 = Math.min(x + tw, MX1);
       if (x1 - x0 < 0.25) continue;
-      roofTile(x0 + 0.03, yTop - 0.32, za, x1 - 0.03, yTop, zb);
+      roofTile(x0 + 0.03, yTop - 0.28, za, x1 - 0.03, yTop, zb);
     }
     rf.add(MX1 - 0.25, yTop - 0.44, za + 0.1, MX1 + 0.15, yTop + 0.04, zb, V.varyHex(0xf4a23c, 0.04, rnd()), { mat: MAT.tile });
     if (r > 0 && rnd() < 0.8) cube(rx0 + 1 + rnd() * (MX1 - rx0 - 2), yTop, zb - 0.32, 0.12 + rnd() * 0.06);
