@@ -58,6 +58,20 @@
     a.appendChild(img);
     grid.appendChild(a);
   }
+  var extra = [
+    { href: 'games/g01v2/index.html', src: 'assets/g01.jpg' },
+    { href: 'games/g13v2/index.html', src: 'assets/g13.jpg' }
+  ];
+  for (var j = 0; j < extra.length; j++) {
+    var ea = document.createElement('a');
+    ea.className = 'tile';
+    ea.href = extra[j].href;
+    var eimg = document.createElement('img');
+    eimg.src = extra[j].src;
+    eimg.alt = '';
+    ea.appendChild(eimg);
+    grid.appendChild(ea);
+  }
 </script>
 </body>
 </html>
