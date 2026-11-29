@@ -19,6 +19,7 @@ class FX {
     this.cubeMesh = R.instanced(V.buildUnitCube(), 6000);
     this.heartMesh = R.instanced(V.buildHeart(), 400);
     this.starMesh = R.instanced(V.buildStarShape(), 400);
+    this.blobMesh = R.instanced(V.buildPuddleBlob(), 600);
     this.hudCube = R.instanced(V.buildUnitCube(), 800);
     this.hudStar = R.instanced(V.buildStarShape(), 200);
     this.parts = [];
@@ -79,12 +80,12 @@ class FX {
     let best = null, bd = 1e9;
     for (const pd of this.puddles) { const d = Math.hypot(pd.x - pos[0], pd.z - pos[2]); if (d < bd) { bd = d; best = pd; } }
     if (best && bd < best.r + 0.15) {
-      best.vol += size * 1.6; best.col = V.mixHex(best.col, col, 0.35); best.wob = 1;
+      best.vol = Math.min(0.5, best.vol + 0.0035); best.col = V.mixHex(best.col, col, 0.12); best.wob = 1;
     } else {
       if (this.puddles.length > 70) this.puddles.shift();
       const blobs = [];
       for (let i = 0; i < 5; i++) { const a = Math.random() * 6.28, r = Math.random(); blobs.push([Math.cos(a) * r, Math.sin(a) * r, 0.45 + Math.random() * 0.45]); }
-      this.puddles.push({ x: pos[0], z: pos[2], y: pos[1], vol: size * 1.6, r: 0.05, col, blobs, wob: 1, age: 0, rot: Math.random() * 6.28 });
+      this.puddles.push({ x: pos[0], z: pos[2], y: pos[1], vol: 0.004, r: 0.05, col, blobs, wob: 1, age: 0, rot: Math.random() * 6.28 });
     }
     this.burst([pos[0], pos[1] + 0.02, pos[2]], 5, [col, V.mixHex(col, 0xffffff, 0.4)], { speed: 0.9, size: 0.03, life: 0.45, g: 9, up: 0.9, lift: 0.4 });
     if (this.onSplat) this.onSplat(pos, col);
@@ -123,11 +124,11 @@ class FX {
     for (let i = this.puddles.length - 1; i >= 0; i--) {
       const pd = this.puddles[i];
       pd.age += dt;
-      const target = Math.sqrt(pd.vol) * 1.1;
+      const target = Math.min(0.85, Math.sqrt(pd.vol) * 1.25);
       pd.r += (target - pd.r) * Math.min(1, dt * 1.5);
-      pd.vol -= dt * 0.00012 * (1 + pd.age * 0.004);
+      pd.vol -= dt * 0.0005 * (1 + pd.age * 0.01);
       pd.wob *= Math.exp(-3 * dt);
-      if (pd.vol <= 0.0004) this.puddles.splice(i, 1);
+      if (pd.vol <= 0.0003) this.puddles.splice(i, 1);
     }
   }
   /* --- instance writers --- */
@@ -144,7 +145,7 @@ class FX {
     eulerQuat(0, ry || 0, 0, this.q);
     this._write(this.cubeMesh, x, y, z, this.q, sx, sy, sz, col, emis || 0);
   }
-  begin() { this.cubeMesh.inst.n = 0; this.heartMesh.inst.n = 0; this.starMesh.inst.n = 0; this.hudCube.inst.n = 0; this.hudStar.inst.n = 0; }
+  begin() { this.cubeMesh.inst.n = 0; this.heartMesh.inst.n = 0; this.starMesh.inst.n = 0; this.blobMesh.inst.n = 0; this.hudCube.inst.n = 0; this.hudStar.inst.n = 0; }
   writeParticles(camRight) {
     const q = this.q;
     for (const p of this.parts) {
@@ -164,16 +165,17 @@ class FX {
       this._write(this.cubeMesh, d.p[0], d.p[1], d.p[2], q, d.s, d.s * 1.6, d.s, d.col, 0.15);
     }
     for (const pd of this.puddles) {
-      const fade = Math.min(1, pd.vol / 0.004);
+      const fade = Math.min(1, pd.vol / 0.003);
+      const col = V.mixHex(pd.col, V.mulHex(pd.col, 0.82), 0.5);
       for (const b of pd.blobs) {
         const r = pd.r * b[2] * (1 + pd.wob * 0.25 * Math.sin(pd.age * 20));
         const c = Math.cos(pd.rot), s = Math.sin(pd.rot);
         const bx = (b[0] * c - b[1] * s) * pd.r * 0.7, bz = (b[0] * s + b[1] * c) * pd.r * 0.7;
         eulerQuat(0, pd.rot + b[0], 0, q);
-        this._write(this.cubeMesh, pd.x + bx, pd.y + 0.012, pd.z + bz, q, r * 2, 0.025 * fade + 0.004, r * 1.7, pd.col, 0.05);
+        this._write(this.blobMesh, pd.x + bx, pd.y + 0.004, pd.z + bz, q, r, 0.16 * fade + 0.03, r * 0.85, col, 0.06);
       }
       eulerQuat(0, pd.rot, 0, q);
-      this._write(this.cubeMesh, pd.x, pd.y + 0.016, pd.z, q, pd.r * 1.6, 0.03 * fade + 0.005, pd.r * 1.4, pd.col, 0.05);
+      this._write(this.blobMesh, pd.x, pd.y + 0.006, pd.z, q, pd.r * 0.85, 0.2 * fade + 0.03, pd.r * 0.75, col, 0.06);
     }
   }
   writeHud() {
@@ -184,8 +186,8 @@ class FX {
       this._write(p.kind === 'star' ? this.hudStar : this.hudCube, p.p[0], p.p[1], p.p[2], q, p.s * k, p.s * k, p.s * k, p.col, p.emis);
     }
   }
-  upload() { for (const m of [this.cubeMesh, this.heartMesh, this.starMesh, this.hudCube, this.hudStar]) if (m.inst.n) this.R.uploadInstances(m); }
-  items(out) { out.push({ mesh: this.cubeMesh, noShadow: false }, { mesh: this.heartMesh, noShadow: true }, { mesh: this.starMesh, noShadow: true }); }
+  upload() { for (const m of [this.cubeMesh, this.heartMesh, this.starMesh, this.blobMesh, this.hudCube, this.hudStar]) if (m.inst.n) this.R.uploadInstances(m); }
+  items(out) { out.push({ mesh: this.cubeMesh, noShadow: false }, { mesh: this.heartMesh, noShadow: true }, { mesh: this.starMesh, noShadow: true }, { mesh: this.blobMesh, noShadow: true }); }
   hudItems(out) { out.push({ mesh: this.hudCube }, { mesh: this.hudStar }); }
 }
 V.FX = FX;

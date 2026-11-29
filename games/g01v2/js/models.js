@@ -463,6 +463,15 @@ V.buildUnitCube = function () {
   set.add(-0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0xffffff, { mat: MAT.base, occ: false, aoScale: 0 });
   return V.bakeBoxes(set, null);
 };
+/* flat glossy liquid blob (unit radius ~1) for puddles */
+V.buildPuddleBlob = function () {
+  const m = new V.VoxModel();
+  for (let x = -6; x <= 5; x++) for (let z = -6; z <= 5; z++) {
+    const d = Math.hypot(x + 0.5, z + 0.5);
+    if (d <= 6) { m.set(x, 0, z, 0xffffff, M_GLOSS); if (d <= 3.6) m.set(x, 1, z, 0xffffff, M_GLOSS); }
+  }
+  return m.toMesh({ size: 1 / 6, pivot: [0, 0, 0], mats: MATS });
+};
 V.buildHeart = function () {
   const m = new V.VoxModel();
   const rows = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];

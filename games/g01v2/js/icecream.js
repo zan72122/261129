@@ -175,7 +175,7 @@ class Tower {
       nd.wob *= Math.exp(-2.4 * dt);
       nd.wob = Math.min(nd.wob + Math.abs(nd.sqv) * 0.0006, 0.05);
       nd.age += dt;
-      nd.melt = Math.min(1, nd.melt + dt * meltRate * (0.7 + 0.3 * Math.sin(nd.seed)));
+      nd.melt = Math.min(0.86, nd.melt + dt * meltRate * (0.7 + 0.3 * Math.sin(nd.seed)));
     }
     this._layout();
     this._cherry(dt);
@@ -253,11 +253,11 @@ class Tower {
         d.lastTrail = 0;
         if (d.node >= 0) {
           this.trails.push({ node: d.node, y: d.y, a: d.a, col: d.col, s: 0.035 + d.mass * 0.03, life: 40 + Math.random() * 30 });
-          d.mass -= 0.012;
+          d.mass -= 0.0055;
         } else {
           // stain the cone voxel under the drip
           this._stainAt(d, d.col, 0.25);
-          d.mass -= 0.02;
+          d.mass -= 0.009;
         }
       }
       if (d.y < 0) {
