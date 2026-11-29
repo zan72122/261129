@@ -1,4 +1,5 @@
-/* ===== scene.js : ステンドグラスの構造（すべてコードで生成する形と色） =====
+/* ===== scene.js : ステンドグラスの構造（すべてコードで生成する形と色）。
+   すべてのガラス片に通し番号（idx）と種類（cls）、お城の片には区画（sec＝9つの窓）を付ける =====
    座標系：コンセプトの構図に合わせた 880×587 の設計単位（画面比に応じて外枠だけ伸びる） */
 'use strict';
 var Scene = (function () {
@@ -51,14 +52,15 @@ var Scene = (function () {
   };
   S.TC = TC;
 
+  S.BAR = 74;   // 画面下のパレット帯（設計単位）
   S.frameFor = function (aspect) {
-    var cw = S.CW, ch = S.CH, a0 = cw / ch;
+    var cw = S.CW, ch = 532 + S.BAR + 7, a0 = cw / ch;
     if (aspect >= a0) { var w = ch * aspect, ex = (w - cw) / 2; return { x0: -ex, y0: 0, x1: cw + ex, y1: ch }; }
     var h = cw / aspect, ey = h - ch; return { x0: 0, y0: -ey * 0.4, x1: cw, y1: ch + ey * 0.6 };
   };
 
   /* ---------- 構築用のヘルパ ---------- */
-  var ops, R;
+  var ops, R, curSec = -1, curWin = -1;
   function G(c0, c1, ang, extra) { var g = { c0: U.hex(c0), c1: U.hex(c1 === undefined ? c0 : c1), ang: ang === undefined ? 90 : ang }; if (extra) for (var k in extra) g[k] = extra[k]; return g; }
   function bbFromD(d) {
     var n = d.match(/-?\d*\.?\d+(?:e-?\d+)?/g).map(Number), x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -77,7 +79,8 @@ var Scene = (function () {
     var op = {
       t: 'p', d: d, bb: bb, gbb: gbb, fill: fill, id: id || 0,
       tex: { a: (o.ta !== undefined ? o.ta + (R() - 0.5) * (o.tj === undefined ? 30 : o.tj) : R() * 180) * U.deg, s: o.ts || (0.7 + R() * 0.8), k: o.tk !== undefined ? o.tk : 0.85, v: (R() * 4) | 0, h: o.th || 0 },
-      rim: o.rim !== undefined ? o.rim : 0.2, clip: o.clip, hot: o.hot, rnd: (R() * 255) | 0, bub: o.bub !== undefined ? o.bub : (R() < 0.25 ? 1 + ((R() * 3) | 0) : 0)
+      rim: o.rim !== undefined ? o.rim : 0.2, clip: o.clip, hot: o.hot, rnd: (R() * 255) | 0, bub: o.bub !== undefined ? o.bub : (R() < 0.25 ? 1 + ((R() * 3) | 0) : 0),
+      sec: curSec, win: curWin
     };
     ops.push(op); return op;
   }
@@ -178,8 +181,8 @@ var Scene = (function () {
       L(U.circleD(880, 330, 279), 5, [clipD(cellD)]);
     });
     ['R3', 'R4', 'R5', 'R6'].forEach(function (k, r) { tile([815, ysR[r + 1], Fr, ysR[r + 2]], k, true); });
-    var xb = [Fl, 65.5, 154, 255.5, 347.5, 439.5, 537.5, 619.5, 719, 814.5, Fr];
-    for (var i = 0; i < 10; i++) tile([xb[i], 532, xb[i + 1], Fb], 'B' + (i + 1), true);
+    // 下段はパレット（色ガラスのボタン）の帯
+    L(seg(Fl, 532, Fr, 532), 6.6);
   }
 
   /* ---------- 2. 虹 ---------- */
@@ -429,15 +432,16 @@ var Scene = (function () {
     };
     S.towerDefs = TW;
     var W = S.WINDOWS;
-    function win(i) { ops.push({ t: 'w', i: i }); S.windowOps(W[i], null).forEach(function (o) { ops.push(o); }); }
+    function win(i) { curWin = i; S.windowOps(W[i]).forEach(function (o) { ops.push(o); }); curWin = -1; }
 
-    tower(TW.CR); win(0);
-    tower(TW.LI); win(1);
+    curSec = 4; tower(TW.CR); win(0);
+    curSec = 2; tower(TW.LI); win(1);
     // 上の城壁（左右）
-    stonePieces(U.rect(346, 262, 381, 332), 18, 40, { lw: 2.6 }); capBand(345, 381, 254, 266, 3, 4.5);
-    stonePieces(U.rect(502, 262, 525, 332), 18, 40, { lw: 2.6 }); capBand(501, 525, 254, 266, 3, 4.5);
-    tower(TW.LM); win(2);
-    tower(TW.RM); win(3);
+    curSec = 1; stonePieces(U.rect(346, 262, 381, 332), 18, 40, { lw: 2.6 }); capBand(345, 381, 254, 266, 3, 4.5);
+    curSec = 4; stonePieces(U.rect(502, 262, 525, 332), 18, 40, { lw: 2.6 }); capBand(501, 525, 254, 266, 3, 4.5);
+    curSec = 1; tower(TW.LM); win(2);
+    curSec = 5; tower(TW.RM); win(3);
+    curSec = 3;
     // 天守：屋根（そりのある台形）・胸壁・本体
     var roof = U.samplePath('M401,240 Q416,218 421.5,172 L450.5,172 Q456,218 476,240 Z', 12);
     stonePieces(roof, 17, 40, { lw: 2.8, bias: 0.05, pinkP: 0.06, aniso: [1, 1.3] });
@@ -451,16 +455,17 @@ var Scene = (function () {
     win(4);
     capBand(403, 473, 301, 311, 5, 3.5);
     // 下の城壁（小塔のあいだ）
-    stonePieces(U.rect(289, 321, 377, 409), 21, 40, { lw: 2.8 });
-    stonePieces(U.rect(503, 321, 578, 409), 21, 40, { lw: 2.8 });
-    capBand(287, 377, 311, 324, 5, 4.5);
-    capBand(503, 579, 311, 324, 4, 4.5);
-    win(11); win(12);
+    curSec = 7; stonePieces(U.rect(289, 321, 377, 409), 21, 40, { lw: 2.8 });
+    curSec = 8; stonePieces(U.rect(503, 321, 578, 409), 21, 40, { lw: 2.8 });
+    curSec = 7; capBand(287, 377, 311, 324, 5, 4.5);
+    curSec = 8; capBand(503, 579, 311, 324, 4, 4.5);
+    curSec = 7; win(11); curSec = 8; win(12);
     // 外側の塔・手前の小塔
-    tower(TW.LO); win(5);
-    tower(TW.RO); win(6);
-    tower(TW.LS); win(7); win(8);
-    tower(TW.RS); win(9); win(10);
+    curSec = 0; tower(TW.LO); win(5);
+    curSec = 6; tower(TW.RO); win(6);
+    curSec = 7; tower(TW.LS); win(7); win(8);
+    curSec = 8; tower(TW.RS); win(9); win(10);
+    curSec = 3;
     // 門
     var archO = U.archPoly(412, 336, 466, 407), archI = U.archPoly(419, 344, 459, 407);
     var od = clipD(U.polyD(archO));
@@ -482,6 +487,7 @@ var Scene = (function () {
     }
     L(U.polyD(archI), 2.4, null, true);
     L(U.polyD(archO), 2.8, null, true);
+    curSec = -1;
   }
 
   /* ---------- 6. 庭 ---------- */
@@ -586,92 +592,18 @@ var Scene = (function () {
       [790, 440, 30, PAL.FG], [770, 480, 22, PAL.FYG]].forEach(function (b) { bump(b[0], b[1], b[2], b[3], 70, { lw: 3.2 }); });
   }
 
-  /* ---------- 窓の中身（模様つき） ---------- */
-  S.PATTERNS = 9;
-  S.windowOps = function (w, st) {
-    var save = ops, saveR = R; ops = []; R = U.rng((w.id * 7919 + (st ? st.seed : 0)) >>> 0);
-    var wd = clipD(w.d), x0 = w.x0, x1 = w.x1, y0 = w.y0, y1 = w.y1, ww = x1 - x0, hh = y1 - y0, cx = w.cx, r = ww / 2;
-    var lw = w.big ? 2 : 1.6;
-    function gl(c, k) { c = U.hex(c); return G(U.lighten(c, 0.28 * (k || 1)), U.darken(c, 0.1), 80 + R() * 20); }
-    function piece(shape, c, o) { o = o || {}; o.clip = [wd].concat(o.clip || []); if (!o.bb) o.bb = [x0, y0, x1, y1]; if (o.ta === undefined) o.ta = 90; o.tk = o.tk || 0.75; o.ts = o.ts || 0.5; o.rim = o.rim === undefined ? 0.22 : o.rim; return P(shape, gl(c, o.k), w.id, o); }
-    if (!st) {
-      // コンセプトどおりの、光る金色の窓
-      var cg = G('#fff6b4', '#eea42c', 0, { rad: [cx, y0 + hh * 0.55, 1, Math.max(ww, hh) * 0.6] });
-      if (w.big) {
-        P(U.rect(x0, y0, cx, y1), cg, w.id, { clip: [wd], bb: [x0, y0, x1, y1], ta: 90, tk: 0.5, ts: 0.5, rim: 0.3 });
-        P(U.rect(cx, y0, x1, y1), cg, w.id, { clip: [wd], bb: [x0, y0, x1, y1], ta: 90, tk: 0.5, ts: 0.5, rim: 0.3 });
-        L(seg(cx, y0, cx, y1), 2, [wd]);
-      } else {
-        P(w.poly, cg, w.id, { bb: [x0, y0, x1, y1], ta: 90, tk: 0.45, ts: 0.5, rim: 0.3, bub: 0 });
-      }
+  /* ---------- 窓の中身（はじめは金色に光る窓） ---------- */
+  S.windowOps = function (w) {
+    var save = ops, saveR = R; ops = []; R = U.rng((w.id * 7919) >>> 0);
+    var wd = clipD(w.d), x0 = w.x0, x1 = w.x1, y0 = w.y0, y1 = w.y1, ww = x1 - x0, hh = y1 - y0, cx = w.cx;
+    // コンセプトどおりの、光る金色の窓
+    var cg = G('#fff6b4', '#eea42c', 0, { rad: [cx, y0 + hh * 0.55, 1, Math.max(ww, hh) * 0.6] });
+    if (w.big) {
+      P(U.rect(x0, y0, cx, y1), cg, w.id, { clip: [wd], bb: [x0, y0, x1, y1], ta: 90, tk: 0.5, ts: 0.5, rim: 0.3 });
+      P(U.rect(cx, y0, x1, y1), cg, w.id, { clip: [wd], bb: [x0, y0, x1, y1], ta: 90, tk: 0.5, ts: 0.5, rim: 0.3 });
+      L(seg(cx, y0, cx, y1), 2, [wd]);
     } else {
-      var cA = st.c, cB = st.prev || U.hex('#fff2b0'), cO = U.layer(cA, cB), gold = U.hex('#ffe680');
-      var p = st.p, ym = y0 + r + (hh - r) * 0.32, cyC = y0 + hh * 0.5;
-      if (p === 0) {
-        piece(U.rect(x0, y0, cx, y1), U.lighten(cA, 0.12)); piece(U.rect(cx, y0, x1, y1), cA);
-        piece(U.circlePoly(cx, y0 + r, r * 0.55, 18), cO, { clip: [] });
-        L(seg(cx, y0 + r * 1.55, cx, y1), lw, [wd]); L(U.circleD(cx, y0 + r, r * 0.55), lw, [wd]);
-      } else if (p === 1) {
-        piece(U.rect(x0, y0, cx, ym), cA); piece(U.rect(cx, y0, x1, ym), cB);
-        piece(U.rect(x0, ym, cx, y1), cB); piece(U.rect(cx, ym, x1, y1), cA);
-        piece(U.rect(cx - ww * 0.14, ym - ww * 0.14, cx + ww * 0.14, ym + ww * 0.14), cO);
-        L(seg(cx, y0, cx, y1), lw, [wd]); L(seg(x0, ym, x1, ym), lw, [wd]);
-        L(U.polyD(U.rect(cx - ww * 0.14, ym - ww * 0.14, cx + ww * 0.14, ym + ww * 0.14)), lw, [wd]);
-      } else if (p === 2) {
-        var sp = ww * 0.5, k = 0.62, as = [], bs = [];
-        for (var a = -6; a <= 6; a++) as.push(cx - cyC * k + a * sp + sp / 2);
-        for (var b = -6; b <= 6; b++) bs.push(cx + cyC * k + b * sp + sp / 2);
-        for (var i = 0; i + 1 < as.length; i++) for (var j = 0; j + 1 < bs.length; j++) {
-          // x - k*y = a,  x + k*y = b  →  x=(a+b)/2, y=(b-a)/(2k)
-          var q = [[as[i], bs[j]], [as[i + 1], bs[j]], [as[i + 1], bs[j + 1]], [as[i], bs[j + 1]]].map(function (ab) { return [(ab[0] + ab[1]) / 2, (ab[1] - ab[0]) / (2 * k)]; });
-          var bq = U.bbox(q); if (bq[2] < x0 || bq[0] > x1 || bq[3] < y0 || bq[1] > y1) continue;
-          var ctq = U.centroid(q), c = (i + j) % 2 ? cA : (Math.abs(ctq[0] - cx) < sp * 0.3 && Math.abs(ctq[1] - cyC) < sp * 0.6 ? cO : cB);
-          piece(q, c, { ta: 45 });
-        }
-        for (var a2 = 0; a2 < as.length; a2++) { var A = as[a2]; L(seg(A + k * (y0 - 20), y0 - 20, A + k * (y1 + 20), y1 + 20), lw, [wd]); }
-        for (var b2 = 0; b2 < bs.length; b2++) { var B = bs[b2]; L(seg(B - k * (y0 - 20), y0 - 20, B - k * (y1 + 20), y1 + 20), lw, [wd]); }
-      } else if (p === 3) {
-        piece(U.rect(x0, y0, x1, y1), cA, { k: 1.2 });
-        var fcy = y0 + hh * 0.46, pr = ww * 0.27;
-        for (var f = 0; f < 6; f++) {
-          var fa = f / 6 * Math.PI * 2 - Math.PI / 2, ex = cx + Math.cos(fa) * pr, ey = fcy + Math.sin(fa) * pr;
-          var ed = U.ellipseD(ex, ey, ww * 0.2, ww * 0.13, fa);
-          piece(ed, cB, { bb: [ex - 8, ey - 8, ex + 8, ey + 8], ta: fa / U.deg, k: 1.4 }); L(ed, lw, [wd]);
-        }
-        var fd = circD(cx, fcy, ww * 0.14); piece(fd, gold, { bb: [cx - 5, fcy - 5, cx + 5, fcy + 5] }); L(fd, lw, [wd]);
-        piece(U.rect(x0, y1 - hh * 0.18, x1, y1), cO); L(seg(x0, y1 - hh * 0.18, x1, y1 - hh * 0.18), lw, [wd]);
-      } else if (p === 4) {
-        piece(U.rect(x0, y0, cx, y1), cA); piece(U.rect(cx, y0, x1, y1), U.darken(cA, 0.12)); L(seg(cx, y0, cx, y1), lw, [wd]);
-        var sr = ww * 0.46, scy = y0 + hh * 0.48, star = [];
-        for (var si = 0; si < 10; si++) { var sa = -Math.PI / 2 + si * Math.PI / 5, rr = si % 2 ? sr * 0.44 : sr; star.push([cx + Math.cos(sa) * rr, scy + Math.sin(sa) * rr]); }
-        piece(star, U.mix(cB, '#fff6c0', 0.45), { k: 1.3 }); L(U.polyD(star), lw, [wd]);
-        piece(U.circlePoly(cx, scy, sr * 0.2, 12), cO); L(U.polyD(U.circlePoly(cx, scy, sr * 0.2, 12)), lw * 0.8, [wd]);
-      } else if (p === 5) {
-        piece(U.rect(x0, y0, x1, y1), cA, { k: 1.1 });
-        var hs = ww * 0.46, hcx = cx, hcy = y0 + hh * 0.5, hp = [];
-        for (var hi = 0; hi <= 40; hi++) { var ht = hi / 40 * Math.PI * 2, hx = 16 * Math.pow(Math.sin(ht), 3), hy = -(13 * Math.cos(ht) - 5 * Math.cos(2 * ht) - 2 * Math.cos(3 * ht) - Math.cos(4 * ht)); hp.push([hcx + hx / 17 * hs, hcy + hy / 17 * hs]); }
-        piece(hp, cB, { k: 1.4 }); L(U.polyD(hp), lw, [wd]);
-        var hl = U.circlePoly(hcx - hs * 0.42, hcy - hs * 0.28, hs * 0.16, 10); piece(hl, U.lighten(cO, 0.35)); L(U.polyD(hl), lw * 0.8, [wd]);
-      } else if (p === 6) {
-        var n = 6;
-        for (var ri = 0; ri < n; ri++) {
-          var ra0 = Math.PI + ri / n * Math.PI, ra1 = Math.PI + (ri + 1) / n * Math.PI;
-          piece(wedge(cx, y1, ra0, ra1, hh * 1.4), ri % 2 ? cA : cB, { ta: (ra0 + ra1) / 2 / U.deg });
-        }
-        for (var rj = 1; rj < n; rj++) { var ra = Math.PI + rj / n * Math.PI; L(seg(cx, y1, cx + Math.cos(ra) * hh * 1.4, y1 + Math.sin(ra) * hh * 1.4), lw, [wd]); }
-        var sd = circD(cx, y1, ww * 0.32); piece(sd, U.mix(cO, gold, 0.4), { bb: [cx - 10, y1 - 10, cx + 10, y1] }); L(sd, lw, [wd]);
-      } else if (p === 7) {
-        piece(U.rect(x0, y0, x1, y1), cA);
-        var i1 = ww * 0.2, i2 = ww * 0.38;
-        var a1p = U.archPoly(x0 + i1, y0 + i1, x1 - i1, y1 + 2), a2p = U.archPoly(x0 + i2, y0 + i2, x1 - i2, y1 + 2);
-        piece(a1p, cO); piece(a2p, cB, { k: 1.4 });
-        L(U.polyD(a1p), lw, [wd]); L(U.polyD(a2p), lw, [wd]);
-      } else {
-        piece(U.rect(x0, y0, x1, y1), cA, { k: 1.1 });
-        [[cx, y0 + r * 0.95, ww * 0.24, cB], [cx - ww * 0.2, y0 + hh * 0.62, ww * 0.18, cO], [cx + ww * 0.21, y0 + hh * 0.8, ww * 0.17, cB], [cx - ww * 0.12, y1 - ww * 0.12, ww * 0.1, U.lighten(cB, 0.4)]].forEach(function (d) {
-          var cp = U.circlePoly(d[0], d[1], d[2], 14); piece(cp, d[3], { k: 1.5 }); L(U.polyD(cp), lw, [wd]);
-        });
-      }
+      P(w.poly, cg, w.id, { bb: [x0, y0, x1, y1], ta: 90, tk: 0.45, ts: 0.5, rim: 0.3, bub: 0 });
     }
     L(w.d, w.big ? 3.2 : 2.8, null, true);
     var out = ops; ops = save; R = saveR;
@@ -683,6 +615,17 @@ var Scene = (function () {
   S.end = function () { var o = ops; ops = S._save[0]; R = S._save[1]; return o; };
   S.api = { P: function () { return P.apply(null, arguments); }, L: function () { return L.apply(null, arguments); }, G: G, clipD: clipD, circD: circD, seg: seg, wedge: wedge,
     pick: function (a) { return pick(a); }, rnd: function () { return R(); }, outsideCircle: outsideCircle, CASTLE: CASTLE };
+
+  /* ガラス片の種類：1 城 / 2 虹 / 3 空 / 4 庭 / 5 枠 */
+  function clsOf(o) {
+    if (o.sec >= 0) return 1;
+    var id = o.id;
+    if (id >= 160) return 2;
+    if (id === 60) return 3;
+    if (id >= 70 && id <= 72 || id === 30) return 4;
+    return 5;
+  }
+  S.CLS = { CASTLE: 1, RAINBOW: 2, SKY: 3, GARDEN: 4, FRAME: 5 };
 
   /* ---------- 全体の組み立て ---------- */
   S.build = function (F) {
@@ -704,7 +647,15 @@ var Scene = (function () {
     ops.push({ t: 'pop' });
     gridFrame(F);
     L(U.polyD(U.rect(F.x0 + 3.5, F.y0 + 2.5, F.x1 - 3.5, F.y1 - 3.5)), 7.5, null, true);
-    return { ops: ops, tiles: tiles, frame: F };
+    // ガラス片に通し番号（0 は背景の鉛）
+    var pieces = [];
+    ops.forEach(function (o, i) { o.oi = i; if (o.t === 'p') { o.idx = pieces.length; pieces.push(o); o.cls = clsOf(o); o.paint = null; } });
+    // 城の区画（＝窓）ごとの中心
+    var secs = [];
+    for (var si = 0; si < 9; si++) secs.push({ i: si, n: 0, bb: [1e9, 1e9, -1e9, -1e9], pieces: [] });
+    pieces.forEach(function (o) { if (o.sec >= 0) { var sc = secs[o.sec]; sc.n++; sc.pieces.push(o.idx); sc.bb = [Math.min(sc.bb[0], o.bb[0]), Math.min(sc.bb[1], o.bb[1]), Math.max(sc.bb[2], o.bb[2]), Math.max(sc.bb[3], o.bb[3])]; } });
+    secs.forEach(function (sc) { sc.cx = (sc.bb[0] + sc.bb[2]) / 2; sc.cy = (sc.bb[1] + sc.bb[3]) / 2; });
+    return { ops: ops, tiles: tiles, frame: F, pieces: pieces, sections: secs };
   };
 
   return S;
