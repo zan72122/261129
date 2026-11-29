@@ -94,7 +94,7 @@ var Raster = (function () {
     g.save();
     applyClips(g, op.clip);
     g.clip(path);
-    var f = op.fill, bb = op.gbb || op.bb, cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, hw = (bb[2] - bb[0]) / 2 + 1, hh = (bb[3] - bb[1]) / 2 + 1;
+    var f = op.paint && op.paint.c ? paintFill(op) : op.fill, bb = op.gbb || op.bb, cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, hw = (bb[2] - bb[0]) / 2 + 1, hh = (bb[3] - bb[1]) / 2 + 1;
     var grad;
     if (f.rad) { grad = g.createRadialGradient(f.rad[0], f.rad[1], f.rad[2], f.rad[0], f.rad[1], f.rad[3]); }
     else {
@@ -133,6 +133,7 @@ var Raster = (function () {
       if (op.tex.k > 1) { g.globalAlpha = op.tex.k - 1; g.save(); g.translate(bcx, bcy); g.rotate(op.tex.a + 0.4); g.drawImage(streaks[(op.tex.v + 1) % 4], -T / 2, -T / 2, T, T); g.restore(); }
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     }
+    if (op.paint && op.paint.p > 0) RS.drawPattern(g, op, op.paint.p, op.paint.c || avgFill(op.fill));
     if (op.hot) {
       var h = op.hot, hg = g.createRadialGradient(h[0], h[1], 0, h[0], h[1], h[2]);
       hg.addColorStop(0, 'rgba(255,255,236,' + h[3] + ')'); hg.addColorStop(1, 'rgba(255,255,236,0)');
@@ -156,7 +157,8 @@ var Raster = (function () {
     g.restore();
     if (I) {
       I.save(); applyClips(I, op.clip);
-      I.fillStyle = 'rgb(0,' + op.id + ',' + op.rnd + ')';
+      var ix = op.idx || 0;
+      I.fillStyle = 'rgb(0,' + (ix >> 8) + ',' + (ix & 255) + ')';
       I.fill(path);
       I.restore();
     }
@@ -172,6 +174,100 @@ var Raster = (function () {
       Lc.lineJoin = 'round'; Lc.lineCap = 'round'; Lc.lineWidth = op.w; Lc.strokeStyle = '#fff'; Lc.stroke(path);
       Lc.restore();
     }
+  }
+
+  /* 塗った色のグラデーション */
+  function paintFill(op) {
+    var c = op.paint.c, k = (op.rnd / 255 - 0.5);
+    var h = U.rgb2hsl(c), c0 = U.hsl2rgb(h[0] + k * 0.03, Math.min(1, h[1] * 1.05), Math.min(0.92, h[2] + 0.2)), c1 = U.hsl2rgb(h[0] - k * 0.03, h[1], Math.max(0.18, h[2] - 0.12));
+    return { c0: c0, c1: c1, ang: 75 + k * 40, stops: [[0, c0], [0.45, c], [1, c1]] };
+  }
+  function avgFill(f) { if (f.stops) return f.stops[Math.floor(f.stops.length / 2)][1]; return U.mix(f.c0, f.c1, 0.5); }
+
+  /* 模様：1 水玉 / 2 星 / 3 ハート / 4 しま（世界座標でそろえるので隣どうしがつながる） */
+  function starPath(g, x, y, r) { g.beginPath(); for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); }
+  function heartPath(g, x, y, r) {
+    g.beginPath();
+    for (var i = 0; i <= 28; i++) { var t = i / 28 * Math.PI * 2, hx = 16 * Math.pow(Math.sin(t), 3), hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)); g.lineTo(x + hx / 17 * r, y + hy / 17 * r + r * 0.1); }
+    g.closePath();
+  }
+  RS.motifColor = function (c) {
+    c = U.hex(c); var lum = (0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]) / 255;
+    return lum > 0.62 ? U.mix(c, U.darken(c, 0.75), 0.62) : U.mix(c, [255, 255, 250], 0.7);
+  };
+  RS.drawPattern = function (g, op, pat, c) {
+    var bb = op.bb, w = bb[2] - bb[0], h = bb[3] - bb[1];
+    var mc = RS.motifColor(c), edge = 'rgba(20,10,30,0.6)';
+    var sp = pat === 1 ? 9 : pat === 4 ? 8 : 12.5, size = pat === 1 ? 2.6 : pat === 2 ? 4.8 : 4.6;
+    var fillC = pat === 2 ? U.mix(mc, [255, 236, 140], 0.35) : pat === 3 ? U.mix(mc, [255, 150, 200], 0.3) : mc;
+    g.save();
+    g.lineJoin = 'round';
+    function motif(x, y, sz) {
+      if (pat === 1) { g.beginPath(); g.arc(x, y, sz, 0, 6.2832); }
+      else if (pat === 2) starPath(g, x, y, sz);
+      else heartPath(g, x, y, sz);
+      g.fillStyle = U.css(fillC); g.fill();
+      g.lineWidth = 0.75; g.strokeStyle = edge; g.stroke();
+      g.beginPath(); g.arc(x - sz * 0.3, y - sz * 0.35, sz * 0.22, 0, 6.2832); g.fillStyle = 'rgba(255,255,255,0.55)'; g.fill();
+    }
+    if (pat === 4) {
+      g.translate((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2); g.rotate(-0.7);
+      var R = Math.hypot(w, h) / 2 + sp, s0 = Math.floor(-R / sp) * sp;
+      for (var x = s0; x < R; x += sp) {
+        g.fillStyle = U.css(mc, 0.85); g.fillRect(x, -R, sp * 0.42, R * 2);
+        g.lineWidth = 0.6; g.strokeStyle = edge; g.strokeRect(x, -R, sp * 0.42, R * 2);
+      }
+    } else if (Math.min(w, h) < sp * 1.25) {
+      motif((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, Math.max(1.8, Math.min(size, Math.min(w, h) * 0.34)));
+    } else {
+      var rowH = sp * 0.87, r0 = Math.floor((bb[1] - sp) / rowH);
+      for (var r = r0; r * rowH < bb[3] + sp; r++) {
+        var y = r * rowH, xo = (r & 1) ? sp / 2 : 0, c0 = Math.floor((bb[0] - sp) / sp);
+        for (var cI = c0; cI * sp < bb[2] + sp; cI++) motif(cI * sp + xo, y, size);
+      }
+    }
+    g.restore();
+  };
+
+  /* 1片だけ塗り直す：その片と、それより手前に描かれる重なりものを、その片の形で切り抜いて描き直す */
+  RS.repaint = function (g, ops, oi, xf, streaks) {
+    var op = ops[oi];
+    if (!op.later) {
+      var bb = op.bb, later = [], stack = [];
+      for (var i = 0; i < oi; i++) { if (ops[i].t === 'push') stack.push(i); else if (ops[i].t === 'pop') stack.pop(); }
+      for (var j = oi + 1; j < ops.length; j++) {
+        var o = ops[j];
+        if (o.t === 'push' || o.t === 'pop') { later.push(j); continue; }
+        if (o.t !== 'p' && o.t !== 'l') continue;
+        var ob = o.bb || (o.bb = o.t === 'l' ? lbb(o) : null);
+        if (!ob || ob[2] < bb[0] - 4 || ob[0] > bb[2] + 4 || ob[3] < bb[1] - 4 || ob[1] > bb[3] + 4) continue;
+        later.push(j);
+      }
+      op.later = later; op.stack = stack;
+    }
+    g.save(); g.setTransform(xf.k, 0, 0, xf.k, -xf.ox * xf.k, -xf.oy * xf.k);
+    applyClips(g, op.clip); g.clip(p2d(op));
+    var depth = 0;
+    op.stack.forEach(function (si) { g.save(); g.clip(p2d(ops[si])); depth++; });
+    drawPiece(g, null, op, streaks, null);
+    op.later.forEach(function (j) {
+      var o = ops[j];
+      if (o.t === 'p') drawPiece(g, null, o, streaks, null);
+      else if (o.t === 'l') drawLead(g, null, o, null);
+      else if (o.t === 'push') { g.save(); g.clip(p2d(o)); depth++; }
+      else if (o.t === 'pop') { if (depth > 0) { g.restore(); depth--; } }
+    });
+    while (depth-- > 0) g.restore();
+    g.restore();
+  };
+  function lbb(o) {
+    var n = o.d.match(/-?\d*\.?\d+(?:e-?\d+)?/g); if (!n) return null;
+    if (/A/.test(o.d)) { // 円（circleD）
+      var cx = (+n[0] + +n[7]) / 2, cy = +n[1], r = Math.abs(+n[7] - +n[0]) / 2; return [cx - r - o.w, cy - r - o.w, cx + r + o.w, cy + r + o.w];
+    }
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (var i = 0; i + 1 < n.length; i += 2) { x0 = Math.min(x0, +n[i]); x1 = Math.max(x1, +n[i]); y0 = Math.min(y0, +n[i + 1]); y1 = Math.max(y1, +n[i + 1]); }
+    return [x0 - o.w, y0 - o.w, x1 + o.w, y1 + o.w];
   }
 
   /* ops を描く。xf = {k, ox, oy} */
