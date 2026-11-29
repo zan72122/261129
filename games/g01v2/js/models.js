@@ -243,8 +243,9 @@ V.buildAnimal = function (R, key) {
     head.box(-2, HY + 5, 12, -1, HY + 6, 12, 0xc85a7a, M_GLOSS);
     head.box(0, HY + 5, 12, 1, HY + 6, 12, 0xc85a7a, M_GLOSS);
   } else {
-    head.rbox(-5, HY + 2, 7, 4, HY + 8, 11, 2.2, nz(A.light, 0.02, 21), M_FUR);
+    head.rbox(-5, HY + 1, 7, 4, HY + 8, 11, 2.0, nz(A.light, 0.02, 21), M_FUR);
     head.rbox(-2, HY + 7, 11, 1, HY + 9, 12, 0.8, A.nose, M_GLOSS);
+    head.set(-1, HY + 9, 12, 0xffffff, M_GLOW);
     if (A.teeth) head.box(-1, HY + 1, 10, 0, HY + 2, 10, 0xffffff, M_BASE);
   }
   if (A.whiteChest || key === 'fox') {
@@ -256,7 +257,7 @@ V.buildAnimal = function (R, key) {
     for (const ex of [-7, 3]) head.box(ex - 1, HY + 6, 9, ex + 3, HY + 11, 9, A.dark, M_FUR);
   }
   // blush
-  for (const cx of [-9, 6]) head.box(cx, HY + 6, 9, cx + 2, HY + 7, 9, 0xff9fb2, M_FUR);
+  for (const cx of [-10, 7]) head.box(cx, HY + 6, 9, cx + 2, HY + 7, 9, 0xff9fb2, M_FUR);
   if (A.whiskers) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) head.set(s < 0 ? -HW - 1 - k : HW + k, HY + 6 + (k % 2), 7, 0x6a6a72, M_BASE);
   rig.add('head', head, [0, HY, 0]);
   // --- ears
@@ -286,18 +287,21 @@ V.buildAnimal = function (R, key) {
   const EY = HY + 9;
   const eyes = (kind) => {
     const m = new V.VoxModel();
-    for (const ex of [-6, 4]) {
+    for (const ex of [-7, 5]) {
       if (kind === 'open') {
-        m.box(ex - 1, EY, FZ, ex + 1, EY + 3, FZ, eyeCol, M_GLOSS);
-        m.set(ex, EY + 2, FZ + 1, 0xffffff, M_GLOW); m.set(ex - 1, EY, FZ + 1, 0x6a5048, M_GLOSS);
+        m.box(ex - 1, EY - 1, FZ, ex + 1, EY + 3, FZ, eyeCol, M_GLOSS);
+        m.set(ex - 2, EY, FZ, eyeCol, M_GLOSS); m.set(ex - 2, EY + 1, FZ, eyeCol, M_GLOSS); m.set(ex - 2, EY + 2, FZ, eyeCol, M_GLOSS);
+        m.set(ex + 2, EY, FZ, eyeCol, M_GLOSS); m.set(ex + 2, EY + 1, FZ, eyeCol, M_GLOSS); m.set(ex + 2, EY + 2, FZ, eyeCol, M_GLOSS);
+        m.set(ex, EY + 2, FZ + 1, 0xffffff, M_GLOW); m.set(ex + 1, EY + 2, FZ + 1, 0xffffff, M_GLOW); m.set(ex, EY + 1, FZ + 1, 0xffffff, M_GLOW);
+        m.set(ex - 1, EY - 1, FZ + 1, 0x7a6058, M_GLOSS);
       } else if (kind === 'happy') {
-        m.set(ex - 2, EY + 1, FZ, eyeCol, M_GLOSS); m.box(ex - 1, EY + 2, FZ, ex + 1, EY + 2, FZ, eyeCol, M_GLOSS); m.set(ex + 2, EY + 1, FZ, eyeCol, M_GLOSS);
+        m.set(ex - 2, EY, FZ, eyeCol, M_GLOSS); m.set(ex - 1, EY + 1, FZ, eyeCol, M_GLOSS); m.box(ex - 1, EY + 2, FZ, ex + 1, EY + 2, FZ, eyeCol, M_GLOSS); m.set(ex + 1, EY + 1, FZ, eyeCol, M_GLOSS); m.set(ex + 2, EY, FZ, eyeCol, M_GLOSS);
       } else if (kind === 'heart') {
         const H = 0xff3d7f;
         m.box(ex - 2, EY + 2, FZ, ex - 1, EY + 3, FZ, H, M_GLOW); m.box(ex + 1, EY + 2, FZ, ex + 2, EY + 3, FZ, H, M_GLOW);
         m.box(ex - 2, EY + 1, FZ, ex + 2, EY + 1, FZ, H, M_GLOW); m.box(ex - 1, EY, FZ, ex + 1, EY, FZ, H, M_GLOW); m.set(ex, EY - 1, FZ, H, M_GLOW);
       } else {
-        m.box(ex - 1, EY + 1, FZ, ex + 1, EY + 1, FZ, eyeCol, M_GLOSS);
+        m.box(ex - 2, EY + 1, FZ, ex + 2, EY + 1, FZ, eyeCol, M_GLOSS);
       }
     }
     return m;
@@ -305,15 +309,20 @@ V.buildAnimal = function (R, key) {
   const mouthZ = (A.beak || A.snout) ? FZ : FZ + 2;
   const mouth = (kind) => {
     const m = new V.VoxModel();
-    const my = A.beak ? HY + 3 : A.snout ? HY + 2 : HY + 4;
-    const mz = mouthZ;
+    const my = A.beak ? HY + 3 : A.snout ? HY + 2 : HY + 5;
+    const mz = mouthZ, DR = 0x7a1f2e, TG = 0xff7d9a;
     if (kind === 'open') {
-      m.box(-3, my - 2, mz, 2, my, mz, 0x8a2436, M_GLOSS);
-      m.box(-2, my - 2, mz, 1, my - 2, mz, 0xff7d9a, M_BASE);
+      m.box(-4, my, mz, 3, my, mz, DR, M_GLOSS);
+      m.box(-4, my - 1, mz, 3, my - 1, mz, DR, M_GLOSS);
+      m.box(-3, my - 2, mz, 2, my - 2, mz, DR, M_GLOSS);
+      m.box(-2, my - 3, mz, 1, my - 3, mz, DR, M_GLOSS);
+      m.box(-2, my - 2, mz, 1, my - 2, mz, TG, M_BASE); m.box(-1, my - 3, mz, 0, my - 3, mz, TG, M_BASE);
+      if (A.teeth) m.box(-1, my, mz + 1, 0, my, mz + 1, 0xffffff, M_BASE);
     } else if (kind === 'chomp') {
-      m.box(-2, my - 3, mz, 1, my, mz, 0x6a1a2a, M_GLOSS);
+      m.box(-3, my - 2, mz, 2, my, mz, 0x6a1a2a, M_GLOSS);
+      m.box(-2, my - 2, mz, 1, my - 2, mz, TG, M_BASE);
     } else {
-      m.set(-3, my, mz, 0x5a2630, M_BASE); m.box(-2, my - 1, mz, -1, my - 1, mz, 0x5a2630, M_BASE); m.set(0, my, mz, 0x5a2630, M_BASE); m.box(1, my - 1, mz, 2, my - 1, mz, 0x5a2630, M_BASE); m.set(3, my, mz, 0x5a2630, M_BASE);
+      m.set(-4, my, mz, DR, M_BASE); m.box(-3, my - 1, mz, -2, my - 1, mz, DR, M_BASE); m.set(-1, my, mz, DR, M_BASE); m.set(0, my, mz, DR, M_BASE); m.box(1, my - 1, mz, 2, my - 1, mz, DR, M_BASE); m.set(3, my, mz, DR, M_BASE);
     }
     return m;
   };
@@ -551,9 +560,10 @@ V.buildFlowerPot = function (seed) {
 };
 V.buildTub = function (fl) {
   const m = new V.VoxModel();
-  m.box(-5, 0, -4, 5, 3, 4, 0xf4fbff, M_BASE);
-  m.ellipsoid(0, 3, 0, 5.2, 4.2, 4.2, (x, y, z) => V.varyHex(fl.col, 0.06, V.hash3(x, y, z)), M_CREAM, (x, y) => y >= 3);
-  return m.toMesh({ size: 0.055, pivot: [0, 0, 0], mats: MATS });
+  m.box(-5, 0, -5, 5, 0, 5, 0xeef7f7, M_BASE);
+  m.ellipsoid(0, 3.6, 0, 5.4, 4.6, 5.4, (x, y, z) => { const r = V.hash3(x, y, z); return r < 0.07 ? fl.bits : V.varyHex(fl.col, 0.06, r); }, M_CREAM, (x, y) => y >= 1);
+  // ruffled lip
+  for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) { const d = Math.hypot(x + 0.5, z + 0.5); if (d <= 5.9 && d > 4.2 && ((x + z) & 1)) m.set(x, 1, z, fl.dark, M_CREAM); }
+  return m.toMesh({ size: 0.058, pivot: [0, 0, 0], mats: MATS });
 };
-
 })();

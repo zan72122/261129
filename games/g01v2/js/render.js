@@ -279,7 +279,7 @@ void main(){
   float rays = 0.75 + 0.25*sin(ang*9.0 + uGlare.w*0.15) * sin(ang*5.0 - uGlare.w*0.11);
   float glare = exp(-gd*4.2) * 0.7 + exp(-gd*11.0)*0.6;
   glare *= mix(1.0, rays, 0.5);
-  c = mix(c, vec3(1.0, 0.985, 0.95), clamp(glare * uGlare.z, 0.0, 1.0));
+  c = mix(c, vec3(0.99, 0.99, 0.98), clamp(glare * uGlare.z, 0.0, 1.0));
   /* grading */
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(l), c, uGrade.x);
@@ -327,7 +327,7 @@ class Renderer {
       sunDir: V.v3.norm([0.5, 0.82, 0.12]), sunCol: [0.62, 0.58, 0.50], skyCol: [0.66, 0.74, 0.80], groundCol: [0.55, 0.60, 0.42],
       fog: [26, 0.012, 0.5, 0], fogCol: [0.70, 0.85, 0.95], zenith: [0.27, 0.64, 0.93], horizon: [0.62, 0.83, 0.96],
       curve: [-1, 1, 0.028, 8.5], curveDir: [0.45, -0.89], dof: [16, 7, 30, 6], cloud: [0, 0, 0.045, 0.22], wind: [0.06, 0, 0.03, 0], time: 0,
-      glare: [1.0, 1.0, 0.55, 0], grade: [1.2, 1.05, 0.02, 0.10], flash: [1, 1, 1, 0],
+      glare: [1.0, 1.0, 0.45, 0], grade: [1.2, 1.05, 0.02, 0.10], flash: [1, 1, 1, 0],
     };
   }
   program(vs, fs) {

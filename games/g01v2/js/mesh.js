@@ -17,14 +17,14 @@ V.UA = UA; V.VA = VA;
 V.MAT = {
   base:   [0.55, 0.22, 0.10, 0],
   gloss:  [0.30, 0.00, 0.95, 0],
-  fur:    [0.40, 0.30, 0.02, 0],
+  fur:    [0.20, 0.22, 0.03, 0],
   cream:  [0.50, 0.38, 0.40, 0],
   leaf:   [0.65, 0.35, 0.05, 0],
   wood:   [0.55, 0.35, 0.05, 0],
   brick:  [0.75, 0.20, 0.12, 0],
   tile:   [0.80, 0.18, 0.18, 0],
   glow:   [0.20, 0.00, 0.50, 1],
-  cloud:  [0.70, 0.10, 0.00, 0],
+  cloud:  [0.60, 0.06, 0.00, 0.5],
   grass:  [0.28, 0.25, 0.02, 0],
   cone:   [0.45, 0.30, 0.10, 0],
   flat:   [0.15, 0.10, 0.10, 0],
@@ -201,6 +201,19 @@ V.bakeBoxes = function (set, occ, mb) {
         if (covered) continue;
       }
       const nu = Math.max(1, Math.ceil(W / sub)), nvv = Math.max(1, Math.ceil(H / sub));
+      // optional shear: y += shz*(z - z0) + shx*(x - x0)  (sloped roof tiles)
+      const shz = o.shz || 0, shx = o.shx || 0;
+      const shear = (shz || shx) ? (p) => { p[1] += shz * (p[2] - b.mn[2]) + shx * (p[0] - b.mn[0]); return p; } : null;
+      let fn = n;
+      if (shear) {
+        const c0 = [0, 0, 0], c1 = [0, 0, 0], c3 = [0, 0, 0];
+        c0[a] = plane; c0[ua] = b.mn[ua]; c0[va] = b.mn[va];
+        c1[a] = plane; c1[ua] = b.mn[ua] + W; c1[va] = b.mn[va];
+        c3[a] = plane; c3[ua] = b.mn[ua]; c3[va] = b.mn[va] + H;
+        shear(c0); shear(c1); shear(c3);
+        const e1 = V.v3.sub(c1, c0), e2 = V.v3.sub(c3, c0);
+        fn = V.v3.norm(V.v3.scale(V.v3.cross(e1, e2), s));
+      }
       // compute AO grid
       const aoG = [];
       for (let j = 0; j <= nvv; j++) for (let i = 0; i <= nu; i++) {
@@ -217,7 +230,8 @@ V.bakeBoxes = function (set, occ, mb) {
         for (let k = 0; k < 4; k++) {
           const p = [0, 0, 0]; p[a] = plane; p[ua] = b.mn[ua] + W * cu[k]; p[va] = b.mn[va] + H * cv[k];
           const sw = typeof o.sway === 'function' ? o.sway(p[1], p) : (o.sway || 0);
-          mb.vert(p[0], p[1], p[2], n, sw, col, aos[k], cu[k], cv[k], W, H, mat);
+          if (shear) shear(p);
+          mb.vert(p[0], p[1], p[2], fn, sw, col, aos[k], cu[k], cv[k], W, H, mat);
         }
         mb.quadIdx(i0, s, aos);
       }

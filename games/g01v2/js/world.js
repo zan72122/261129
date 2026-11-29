@@ -5,14 +5,14 @@ const V = window.V;
 const MAT = V.MAT;
 
 const PAL = V.PAL = {
-  grass: [0x9fca4c, 0xa9d053, 0xb3d55c, 0x96c346, 0xa3cd50, 0xb9d862],
+  grass: [0x7aa63a, 0x84ad3f, 0x8db447, 0x73a036, 0x7fa93d, 0x92b84c],
   grassSide: 0x86b23e,
   pathTan: [0xeec79c, 0xf3d2aa, 0xe2b98f, 0xf6d9b4],
   pathTerra: [0xd08a5c, 0xc77d50, 0xdb9a6a, 0xbf744a],
-  brick: [0xb7a2e6, 0xd2a8d9, 0xf3b2cb, 0xa8dcb9, 0x92c5de, 0x9fc5ee, 0xf1d98b, 0xbcd9a2, 0xc6b8ef],
+  brick: [0xa99be6, 0xd3a2dc, 0xf4a8c8, 0x9fd8b2, 0x86bde6, 0x92bdf0, 0xf2d27a, 0xb6d79a, 0xbcaaf0],
   pillar: [0xf5a9c2, 0xc8a6ea, 0xf6cf74, 0x9fd0ef, 0xa9e0c6],
   counter: [0x7fd4da, 0xa5e3e2, 0x63c3cc, 0xc2efea, 0x8edbe0, 0x9ad7f0],
-  roof: [0xf9b04a, 0xfbbd5a, 0xf7a843, 0xffc566, 0xf6a23a],
+  roof: [0xf2a656, 0xf6b464, 0xec9d4c, 0xf8bf6c, 0xe99448],
   roofCube: [0xf7a440, 0xffc15a, 0xf29a35],
   awnLight: 0xc4f0f4, awnCyan: 0x52c3d6, awnMid: 0x8fdcea,
   wood: [0xa4673b, 0x8e5631, 0xb57646],
@@ -67,11 +67,11 @@ V.buildWorld = function (R) {
   }
   // raised grass curbs along the terracotta path (like the concept's bordered lawn)
   for (let z = -6; z < 7; z += 1) {
-    for (const x of [-8.62, -6.6]) g.add(x, -0.1, z + 0.02, x + 0.22, 0.12, z + 0.98, V.varyHex(0x93c546, 0.05, rnd()), { mat: MAT.grass });
+    for (const x of [-8.62, -6.6]) g.add(x, -0.1, z + 0.02, x + 0.22, 0.12, z + 0.98, V.varyHex(0x86b43e, 0.05, rnd()), { mat: MAT.grass });
   }
   for (let x = -6.6; x < 1.5; x += 1) {
-    g.add(x + 0.02, -0.1, 6.78, x + 0.98, 0.12, 7.0, V.varyHex(0x93c546, 0.05, rnd()), { mat: MAT.grass });
-    g.add(x + 0.02, -0.1, 8.6, x + 0.98, 0.12, 8.82, V.varyHex(0x93c546, 0.05, rnd()), { mat: MAT.grass });
+    g.add(x + 0.02, -0.1, 6.78, x + 0.98, 0.12, 7.0, V.varyHex(0x86b43e, 0.05, rnd()), { mat: MAT.grass });
+    g.add(x + 0.02, -0.1, 8.6, x + 0.98, 0.12, 8.82, V.varyHex(0x86b43e, 0.05, rnd()), { mat: MAT.grass });
   }
   // far ground: big tiles out to the horizon (the vertex shader bends it down)
   for (let ix = -30; ix < 30; ix++) for (let iz = -30; iz < 10; iz++) {
@@ -239,20 +239,23 @@ V.buildWorld = function (R) {
   const zRidge = -2.1, zEave = SZ1 + 0.95;
   const MX0 = SX0 - 0.35, MX1 = SX1 + 0.4;
   W.roof = { ridge: RIDGE, zEave };
+  const SLOPE = (RIDGE - EAVE) / (zEave - zRidge);
   for (let r = 0; r < ROWS; r++) {
-    const yTop = RIDGE - (RIDGE - EAVE - 0.1) * r / (ROWS - 1);
-    const za = zRidge + (zEave - zRidge) * r / ROWS - 0.3, zb = zRidge + (zEave - zRidge) * (r + 1) / ROWS;
-    const rx0 = zb > -1.05 ? LX1 - 0.1 : MX0;      // in front, the gable section has its own roof
-    const tw = 1.4, off = (r & 1) * 0.7 + (r % 3) * 0.15;
+    const za = zRidge + (zEave - zRidge) * r / ROWS - 0.06, zb = zRidge + (zEave - zRidge) * (r + 1) / ROWS + 0.04;
+    const yTop = RIDGE - SLOPE * (za - zRidge) + 0.02;
+    const rx0 = zb > -1.05 ? LX1 - 0.1 : MX0;
+    const tw = 1.25, off = (r & 1) * 0.62 + (r % 3) * 0.1;
     for (let x = rx0 - off; x < MX1 - 0.05; x += tw) {
       const x0 = Math.max(x, rx0), x1 = Math.min(x + tw, MX1);
       if (x1 - x0 < 0.25) continue;
-      roofTile(x0 + 0.03, yTop - 0.28, za, x1 - 0.03, yTop, zb);
+      rf.add(x0 + 0.035, yTop - 0.2, za, x1 - 0.035, yTop, zb, V.varyHex(pick(PAL.roof, rnd()), 0.035, rnd()), { mat: MAT.tile, sub: 0.7, shz: -SLOPE });
     }
-    rf.add(MX1 - 0.25, yTop - 0.44, za + 0.1, MX1 + 0.15, yTop + 0.04, zb, V.varyHex(0xf4a23c, 0.04, rnd()), { mat: MAT.tile });
-    if (r > 0 && rnd() < 0.8) cube(rx0 + 1 + rnd() * (MX1 - rx0 - 2), yTop, zb - 0.32, 0.12 + rnd() * 0.06);
+    const yEnd = yTop - SLOPE * (zb - za);
+    rf.add(MX1 - 0.22, yEnd - 0.3, za + 0.05, MX1 + 0.14, yTop + 0.06, zb, V.varyHex(0xf4a23c, 0.04, rnd()), { mat: MAT.tile });
+    if (r > 0 && rnd() < 0.8) cube(rx0 + 1 + rnd() * (MX1 - rx0 - 2), yEnd + 0.02, zb - 0.3, 0.12 + rnd() * 0.06);
   }
-  // back part of main roof (hidden mostly)
+  // eave row of little cubes (like the concept's crenellated eave)
+  for (let x = LX1 + 0.1; x < MX1 - 0.2; x += 0.42 + rnd() * 0.3) cube(x, EAVE + 0.02 - 0.04, zEave - 0.28, 0.12 + rnd() * 0.05);
   for (let r = 0; r < 4; r++) {
     const yTop = RIDGE - 0.05 - r * 0.5;
     const z1 = zRidge - 0.1 - r * 0.62, z0 = z1 - 0.75;
@@ -267,16 +270,19 @@ V.buildWorld = function (R) {
       const yTop = W.gable.peakY + 0.45 - (GABLE_H + 0.4) * r / (GROWS - 1);
       const xa = PEAKX + side * (HALFW + 0.45) * r / GROWS, xb = PEAKX + side * (HALFW + 0.45) * (r + 1) / GROWS + side * 0.12;
       const x0 = Math.min(xa, xb) - (side < 0 ? 0 : 0.1), x1 = Math.max(xa, xb) + (side > 0 ? 0 : 0.1);
+      const gslope = (GABLE_H + 0.4) / (GROWS - 1) / Math.abs(xb - xa);
       const tl = 1.2, off = (r & 1) * 0.6;
       for (let z = zB - off; z < zF - 0.05; z += tl) {
         const z0 = Math.max(z, zB), z1 = Math.min(z + tl, zF);
         if (z1 - z0 < 0.25) continue;
-        roofTile(x0, yTop - 0.36, z0 + 0.03, x1, yTop, z1 - 0.03);
+        // slope down outward: for side<0 (left) the tile rises toward +x
+        const sh = side < 0 ? gslope : -gslope;
+        const yb = side < 0 ? yTop - gslope * (x1 - x0) : yTop;
+        rf.add(x0, yb - 0.22, z0 + 0.03, x1, yb, z1 - 0.03, V.varyHex(pick(PAL.roof, rnd()), 0.035, rnd()), { mat: MAT.tile, sub: 0.7, shx: sh });
       }
       // stepped verge block at the front end + little cubes
       rf.add(x0 - 0.04, yTop - 0.48, zF - 0.5, x1 + 0.04, yTop + 0.02, zF + 0.12, V.varyHex(0xf29d36, 0.05, rnd()), { mat: MAT.tile });
-      if (r % 2 === 0 || r === GROWS - 1) cube((x0 + x1) / 2 - 0.12, yTop + 0.02, zF - 0.3, 0.13 + rnd() * 0.05);
-      if (rnd() < 0.5) cube((x0 + x1) / 2 - 0.1, yTop, zF - 1.0 - rnd() * 1.2, 0.11 + rnd() * 0.05);
+      if (r % 2 === 1) cube((x0 + x1) / 2 - 0.12, yTop + 0.02, zF - 0.32, 0.14);
     }
   }
   // crown on the gable peak

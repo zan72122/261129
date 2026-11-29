@@ -845,8 +845,15 @@ function updateAnimal(a, dt, isResident) {
   let lookP;
   if ((a.state === 'eat' || a.state === 'hold') && a.tower) lookP = a.state === 'hold' ? a.tower.topInfo().pos : v3.lerp(R.camPos, a.tower.topInfo().pos, 0.25);
   else if (a.state === 'party' || a.state === 'roam') lookP = R.camPos;
-  else if (tower && tower.n) lookP = tower.topInfo().pos;
-  else lookP = V.partPoint(girl.rig, 'head', 0, girl.rig.headY + 8, 0);
+  else {
+    // mostly smile at the player; glance at the tower when something happens
+    a.lookT = (a.lookT || 0) - dt;
+    if (a.lookT <= 0) { a.lookMode = rnd() < 0.7 ? 'cam' : (rnd() < 0.5 ? 'tower' : 'girl'); a.lookT = a.lookMode === 'cam' ? rr(2, 5) : rr(0.7, 1.5); }
+    if (a.faceT > 0.3 && tower && tower.n) a.lookMode = 'tower';
+    if (a.lookMode === 'tower' && tower && tower.n) lookP = tower.topInfo().pos;
+    else if (a.lookMode === 'girl') lookP = V.partPoint(girl.rig, 'head', 0, girl.rig.headY + 8, 0);
+    else lookP = R.camPos;
+  }
   const hp = V.partPoint(r, 'head', 0, r.headY + 8, 0);
   const d = v3.sub(lookP, hp);
   const yawL = Math.atan2(d[0], d[2]) - (a.yaw + a.spin);
@@ -860,12 +867,13 @@ function updateAnimal(a, dt, isResident) {
   if (holding) { a.armL.t = -1.25; a.armR.t = -0.5 + Math.sin(t * 5) * 0.2; }
   else if (a.state === 'party' || (a.cheer || 0) > 0) { a.armL.t = -2.6 + Math.sin(t * 12) * 0.3; a.armR.t = -2.6 + Math.cos(t * 12) * 0.3; }
   else if (a.excite > 0.6) { a.armL.t = -1.6 + Math.sin(t * 9) * 0.5; a.armR.t = -1.6 + Math.cos(t * 9) * 0.5; }
-  else if (a.state === 'wait' && tg && tg.a === a && tower && tower.n) { a.armL.t = -0.9 + Math.sin(t * 3) * 0.15; a.armR.t = -0.3; }
+  else if (a.state === 'wait' && tg && tg.a === a) { a.armL.t = -0.4; a.armR.t = -2.5 + Math.sin(t * 7) * 0.35; }
   else { a.armL.t = 0.1 + Math.sin(t * 1.3) * 0.05; a.armR.t = 0.1 + Math.cos(t * 1.2) * 0.05; }
   a.cheer = Math.max(0, (a.cheer || 0) - dt);
   a.armL.step(dt); a.armR.step(dt);
   P.armL.rx = a.armL.x; P.armR.rx = a.armR.x;
-  P.armL.rz = -0.15 - (holding ? 0.55 : 0); P.armR.rz = 0.15 + (holding ? 0.25 : 0);
+  const waving = a.state === 'wait' && tg && tg.a === a && a.excite < 0.6;
+  P.armL.rz = 0.1 + (holding ? 0.55 : 0); P.armR.rz = -0.1 - (holding ? 0.2 : 0) - (waving ? 0.45 + Math.sin(t * 7) * 0.25 : 0);
   if (rnd() < dt * 0.4) (rnd() < 0.5 ? a.earL : a.earR).kick(rr(-6, 6));
   a.earL.t = envSim.windVec[0] * 2; a.earR.t = -envSim.windVec[0] * 2;
   a.earL.step(dt); a.earR.step(dt);
@@ -1031,7 +1039,7 @@ function buildItems() {
 }
 
 /* ============================== main loop ============================== */
-let last = performance.now(), renderScale = Math.min(1, +(QS.get('rs') || 0.85)), ftAvg = 16, scaleT = 0;
+let last = performance.now(), renderScale = Math.min(1, +(QS.get('rs') || 0.75)), ftAvg = 16, scaleT = 0;
 const FIXED = QS.has('fixed');
 let started = false;
 function resize() {
@@ -1085,7 +1093,7 @@ function frame(now) {
   R.setCamera(c.eye, c.tgt, c.fovy, c.aspect, 0.5, 500);
   { const fx = c.tgt[0] - c.eye[0], fz = c.tgt[2] - c.eye[2], l = Math.hypot(fx, fz); R.env.curveDir = [fx / l, fz / l]; }
   const focus = v3.dist(c.eye, [-0.8, 1.4, 3.0]);
-  R.env.dof = [focus, 7.5 * cam.zoom, 60 * cam.zoom, 9 * cam.zoom];
+  R.env.dof = [focus, 7.5 * cam.zoom, 70 * cam.zoom, 12 * cam.zoom];
   R.env.fog[0] = 22 * cam.zoom;
   const lc = [-0.8 + (cam.zoom - 1) * 0.5, 1.5 + (cam.zoom - 1) * 4, 1.5];
   R.setLight(lc, 13 * Math.max(1, cam.zoom * 0.9), 90);
