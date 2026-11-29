@@ -509,11 +509,20 @@
     var p = toDesign(e.clientX, e.clientY);
     tapAt(p[0], p[1], false, e.pointerId);
   }
-  function onUp(e) { delete downs[e.pointerId]; }
+  function onUp(e) { delete downs[e.pointerId]; initAudio(); }
   cv.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove, { passive: false });
   window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
   document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchend', initAudio, { passive: true });
+  // iOS でタブを離れたあとなどに WebGL が失われたら作り直す
+  cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ready = false; }, false);
+  cv.addEventListener('webglcontextrestored', function () {
+    if (!GLR.init(cv)) return;
+    var img = ictx.getImageData(0, 0, W, H);
+    GLR.uploadStatic(glassC, img, haloC); GLR.uploadAtlas(atlasC); ready = true;
+  }, false);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && ac && ac.state === 'suspended') { try { ac.resume(); } catch (e) {} } });
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
   document.addEventListener('dblclick', function (e) { e.preventDefault(); });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -708,6 +717,17 @@
       var a = (0.12 + light * 0.35 * L.shaftS + bl) * (0.6 + 0.4 * Math.sin(m.ph * 3));
       emitP(m.x, m.y, m.s * 2.2, 0, a, a * 0.95, a * 0.8, 0, 0);
     });
+    // 選んでいる色タイルのまわりを光の粒がまわる
+    if (brush >= 0 && tiles[brush]) {
+      var tr = tiles[brush].rect, ins = 4.5, ax0 = tr[0] + ins, ay0 = tr[1] + ins, ax1 = tr[2] - ins, ay1 = tr[3] - ins;
+      var pw = ax1 - ax0, ph = ay1 - ay0, per = 2 * (pw + ph), nq = Math.max(10, Math.round(per / 14));
+      for (var qi = 0; qi < nq; qi++) {
+        var dd = ((qi / nq + now * 0.08) % 1) * per, qx, qy;
+        if (dd < pw) { qx = ax0 + dd; qy = ay0; } else if (dd < pw + ph) { qx = ax1; qy = ay0 + dd - pw; } else if (dd < 2 * pw + ph) { qx = ax1 - (dd - pw - ph); qy = ay1; } else { qx = ax0; qy = ay1 - (dd - 2 * pw - ph); }
+        var qa = 0.55 + 0.45 * Math.sin(now * 6 + qi * 0.9);
+        emitP(qx, qy, 6, 0, qa * 1.2, qa * 1.1, qa * 0.8, 0, 0);
+      }
+    }
     for (var pi = parts.length - 1; pi >= 0; pi--) {
       var p = parts[pi];
       p.life -= dt;

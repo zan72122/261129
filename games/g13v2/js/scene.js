@@ -290,7 +290,7 @@ var Scene = (function () {
   var PAL = {
     YG: ['#aec25a', '#7c9c3a', '#4e7232'], G: ['#7ab662', '#527e3a', '#2f5a30'], TEAL: ['#4ca48a', '#2f796c', '#1d5a50'],
     BT: ['#42a2ba', '#26809a', '#18586c'], DG: ['#62904a', '#41703a', '#284c2c'], LG: ['#aad262', '#6ca242', '#3f7a34'],
-    FYG: ['#b6ca62', '#86a840', '#527830'], FG: ['#7ab45c', '#4e8a3c', '#2d6a40']
+    FYG: ['#c0d866', '#8cb844', '#56862e'], FG: ['#80c260', '#4e9a3c', '#2d7440']
   };
   function bump(cx, cy, r, pal, id, o) {
     o = o || {};
@@ -481,7 +481,7 @@ var Scene = (function () {
   }
 
   /* ---------- 6. 庭 ---------- */
-  var LAWN = ['#6ea94a', '#4e7e3a', '#86c260', '#2e8650', '#5e9a44', '#78b452', '#3f7a3a', '#64a446'];
+  var LAWN = ['#5cb040', '#3f9a3a', '#7cc850', '#2e8a48', '#55a83c', '#8ad05a', '#3a8a38', '#6cbc48'];
   function lawn() {
     var top = [[65, 452], [100, 440], [140, 420], [200, 410], [240, 405], [300, 403], [580, 403], [640, 405], [700, 410], [760, 418], [815, 426]];
     var poly = top.concat([[815, 540], [65, 540]]);
@@ -493,7 +493,7 @@ var Scene = (function () {
       c = U.mix(c, '#2a6a30', U.clamp(dy * 0.35 + dc * 0.2, 0, 0.5));
       if (dc < 0.35 && dy < 0.5) c = U.mix(c, '#a8d860', 0.25);
       c = U.jitter(c, R, 0.06);
-      P(cell, G(U.lighten(c, 0.12), U.darken(c, 0.08), 80 + R() * 20), 71, { clip: [pd], curvy: 0.14, ta: R() < 0.5 ? 0 : 160, tj: 40, tk: 0.9, rim: 0.2 });
+      P(cell, G(U.lighten(c, 0.16), U.darken(c, 0.06), 80 + R() * 20), 71, { clip: [pd], curvy: 0.14, ta: R() < 0.5 ? 0 : 160, tj: 40, tk: 0.9, rim: 0.15 });
       L(U.curvyD(cell, 0.14), 2.2, [pd]);
     });
   }
@@ -504,7 +504,7 @@ var Scene = (function () {
     while (v < 420) { as.push(v); v += st; st *= 1.1; }
     v = 590; st = 15;
     while (v < 900) { bs.push(v); v += st; st *= 1.1; }
-    var lightC = ['#8cc45c', '#98cc66', '#84bc56', '#92c862'], darkC = ['#62a044', '#58963f', '#4e8a3e', '#5c9a42'];
+    var lightC = ['#9ed468', '#a8da70', '#94cc60', '#a2d66a'], darkC = ['#78bc50', '#6cb44a', '#82c256', '#72b84c'];
     for (var i = 0; i + 1 < as.length; i++) {
       for (var j = 0; j + 1 < bs.length; j++) {
         var q = [[as[i], bs[j]], [as[i + 1], bs[j]], [as[i + 1], bs[j + 1]], [as[i], bs[j + 1]]].map(function (ab) { var x = ab[1] - ab[0]; return [x, 0.5 * x + ab[0]]; });
@@ -530,9 +530,9 @@ var Scene = (function () {
       while (xx < x1 - 12) { xx += 12 + R() * 10; xs.push(Math.min(xx, x1)); }
       xs.push(x1);
       for (var i = 0; i + 1 < xs.length; i++) {
-        var c = U.jitter(pick(['#a8d058', '#9ccc50', '#b4d864', '#8cc048']), R, 0.06);
+        var c = U.jitter(pick(['#b4dc5c', '#a8d454', '#c0e26a', '#98cc4c']), R, 0.06);
         P(U.rect(xs[i], 380, xs[i + 1], 401), G(U.lighten(c, 0.2), c, 90), 70, { clip: [pd], ta: 0, tk: 0.8 });
-        var c2 = U.jitter(pick(['#5a9a3e', '#4a8a38', '#62a244']), R, 0.06);
+        var c2 = U.jitter(pick(['#5aa83e', '#4a9a38', '#66b046']), R, 0.06);
         P(U.rect(xs[i], 401, xs[i + 1], 420), G(c2, U.darken(c2, 0.15), 90), 70, { clip: [pd], ta: 90, tk: 0.8 });
         if (i > 0) L(seg(xs[i], 380, xs[i], 420), 2, [pd]);
       }
@@ -559,7 +559,7 @@ var Scene = (function () {
     L(U.polyD(p), 2.2, null, true);
   }
   function grass() {
-    var cols = ['#558441', '#3f7a3a', '#2f6a34', '#6a9a48', '#4a8a3e', '#7cb054', '#2d5e30', '#5e9246', '#8ab85a'];
+    var cols = ['#3e9a3a', '#2e8434', '#58b044', '#7cc850', '#2a7a36', '#4aa040', '#96d060', '#36903e', '#62b84a'];
     var n = 0;
     for (var layer = 0; layer < 2; layer++) {
       var x = 62 + R() * 10;
