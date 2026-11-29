@@ -228,10 +228,10 @@ var Scene = (function () {
   }
 
   /* ---------- 3. 空（後光の放射） ---------- */
-  var SPIRE_TIPS = [[486, 100], [390, 152], [327, 160], [540, 180], [267, 226], [598, 226], [420, 162], [452, 162]];
+  var SPIRE_TIPS = [[486, 100], [390, 152], [327, 160], [540, 180], [267, 226], [598, 226], [436, 172]];
   function skyColor(px, py, r) {
     var s = S.SUN, dx = px - s[0], dy = py - s[1], d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx) / U.deg; // -90 = 上
-    var cen = U.hex('#fff6c8'), mid = U.hex(pick(['#ffeaa6', '#ffe9ae', '#ffe4a0', '#fdeab4'])), outer;
+    var cen = U.hex('#ffefb4'), mid = U.hex(pick(['#ffeaa6', '#ffe9ae', '#ffe4a0', '#fdeab4'])), outer;
     if (ang < -140 || ang > 150) outer = pick(['#fcc874', '#fbbe72', '#fdc880', '#f9b87a', '#fbcc8e']);
     else if (ang > -40 && ang < 40) outer = pick(['#fcc690', '#fbbe88', '#fdcc9c', '#f8bc96']);
     else if (ang < -60 && ang > -120) outer = pick(['#ffeaa8', '#ffe49c', '#fff0b8']);
@@ -441,7 +441,11 @@ var Scene = (function () {
     // 天守：屋根（そりのある台形）・胸壁・本体
     var roof = U.samplePath('M401,240 Q416,218 421.5,172 L450.5,172 Q456,218 476,240 Z', 12);
     stonePieces(roof, 17, 40, { lw: 2.8, bias: 0.05, pinkP: 0.06, aniso: [1, 1.3] });
-    L(seg(421.5, 173, 421.5, 162), 2.4); L(seg(450.5, 173, 450.5, 162), 2.4);
+    [421.5, 450.5].forEach(function (fx) {
+      L(seg(fx, 173, fx, 165), 2.2);
+      var ball = U.circlePoly(fx, 163.5, 2.6, 12);
+      P(ball, G('#fff2a0', '#e8a028', 60), 41, { tk: 0.3, rim: 0.1, bub: 0 }); L(U.polyD(ball), 1.5, null, true);
+    });
     stonePieces(U.rect(404, 248, 472, 409), 19, 40, { lw: 2.8 });
     capBand(399, 478, 236, 251, 5, 4.5);
     win(4);
