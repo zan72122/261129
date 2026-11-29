@@ -3,10 +3,9 @@
 var GLR = (function () {
   var M = {};
   var gl, cv, progMain, progSpr, progPart, triBuf, sprBuf, partBuf;
-  var texGlass, texInfo, texHalo, texId, texAtlas;
-  var idData = new Uint8Array(256 * 4);
-  M.idData = idData;
-  M.NWIN = 13;
+  var texGlass, texInfo, texHalo, texPiece, texAtlas;
+  var PW = 1024, PH = 1, pieceData = new Uint8Array(PW * 4);
+  M.pieceData = pieceData;
 
   var NOISE = [
     'float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }',
@@ -23,40 +22,67 @@ var GLR = (function () {
   var FS_MAIN = [
     'precision highp float;',
     'varying vec2 vUv;',
-    'uniform sampler2D uGlass, uInfo, uHalo, uIdTex;',
+    'uniform sampler2D uGlass, uInfo, uHalo, uPiece;',
+    'uniform vec2 uPieceSize;',
     'uniform vec4 uView;',
-    'uniform vec4 uWin[13]; uniform vec3 uWinC[13];',
+    'uniform vec4 uSec[9]; uniform vec3 uSecC[9]; uniform vec4 uSecO[9];',
     'uniform vec4 uRip[8]; uniform vec3 uRipC[8];',
-    'uniform vec4 uSheen;',
+    'uniform vec4 uSheen; uniform vec4 uProg; uniform vec4 uRoom;',
     NOISE,
     'vec3 hueRot(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca=cos(a); return c*ca + cross(k,c)*sin(a) + k*dot(k,c)*(1.-ca); }',
     'void main(){',
     '  vec2 p = uView.xy + vUv*uView.zw;',
     '  vec3 alb = texture2D(uGlass, vUv).rgb;',
     '  vec3 inf = texture2D(uInfo, vUv).rgb;',
-    '  float lead = inf.r; float id = floor(inf.g*255.+0.5); float rnd = inf.b;',
-    '  vec4 idd = texture2D(uIdTex, vec2((id+0.5)/256., 0.5));',
+    '  float lead = inf.r;',
+    '  float idx = floor(inf.g*255.+0.5)*256. + floor(inf.b*255.+0.5);',
+    '  float rnd = fract(idx*0.6180339 + 0.137);',
+    '  vec4 pd = texture2D(uPiece, vec2((mod(idx, uPieceSize.x)+0.5)/uPieceSize.x, (floor(idx/uPieceSize.x)+0.5)/uPieceSize.y));',
+    '  float cls = floor(pd.b*255./32.+0.5);',
     '  float t = uTime;',
     '  float cl = cloudL(p); float sn = sunL(p);',
     '  vec2 dv = p-uSun.xy; float r = length(dv); float an = atan(dv.y, dv.x);',
-    '  float rays = vn(vec2(an*uShaft.z + uShaft.x, t*0.04 + r*0.0012));',
-    '  rays = smoothstep(0.5, 0.95, rays) * smoothstep(20., 150., r) * exp(-r/560.);',
+    '  float rays = vn(vec2(an*uShaft.z + uShaft.x, t*0.05 + r*0.0012));',
+    '  rays = smoothstep(0.48, 0.95, rays) * smoothstep(20., 150., r) * exp(-r/560.);',
     '  float beam = beamL(p);',
-    '  float flick = 1. + 0.05*sin(t*(0.33+rnd*0.8) + rnd*40.);',
-    '  float shimmer = 1. + 0.08*(vn(p*vec2(0.07,0.11) + vec2(t*0.22, rnd*37.)) - 0.5);',
-    '  float L = cl * (0.97 + 0.13*sn) * flick * shimmer * (1. + rays*uShaft.y*0.35 + beam*0.4);',
+    '  float flick = 1. + 0.06*sin(t*(0.4+rnd*0.9) + rnd*40.);',
+    '  float shimmer = 1. + 0.1*(vn(p*vec2(0.07,0.11) + vec2(t*0.3, rnd*37.)) - 0.5);',
+    '  float L = cl * (0.97 + 0.13*sn) * flick * shimmer * (1. + rays*uShaft.y*0.4 + beam*0.45);',
     '  vec3 col = alb * L * uTint;',
-    '  vec3 spill = vec3(0.);',
-    '  for (int i=0;i<13;i++){ vec4 w=uWin[i]; vec2 d=p-w.xy; spill += uWinC[i]*(w.w*exp(-dot(d,d)/(w.z*w.z))); }',
-    '  spill = spill/(1.+max(max(spill.r,spill.g),spill.b)*0.9);',
-    '  col += spill*(0.22+0.78*alb);',
+    // 未塗りの片は淡く（塗るほど世界全体の色が戻る）
+    '  float painted = pd.a;',
+    '  float lv = dot(col, vec3(0.3,0.59,0.11));',
+    '  vec3 pale = mix(vec3(lv), col, uProg.z);',
+    '  pale = mix(pale, vec3(0.97,0.95,0.93)*(0.55+0.45*lv)+0.06, uProg.w);',
+    '  col = mix(pale, col*(1.+0.1*painted), painted);',
+    // 塗った窓（区画）を抜けた色の光：庭に落ちる光だまり と 手前へ差す光の筋
+    '  vec3 pool = vec3(0.); vec3 bc = vec3(0.);',
+    '  for (int i=0;i<9;i++){',
+    '    vec4 s = uSec[i]; if (s.w < 0.001) continue;',
+    '    vec2 d = p - s.xy; pool += uSecC[i]*(s.w*exp(-dot(d,d)/(s.z*s.z)));',
+    '    vec4 o = uSecO[i]; vec2 ab = s.xy - o.xy; float tt = clamp(dot(p-o.xy, ab)/dot(ab,ab), 0., 1.25);',
+    '    vec2 q = o.xy + ab*tt; float bd = length(p-q); float w = o.z*(0.55+tt*0.9);',
+    '    bc += uSecC[i]*(o.w*exp(-bd*bd/(w*w))*smoothstep(0.,0.3,tt)*(1.3-tt)*(0.75+0.25*sin(t*1.3+float(i)*1.7+bd*0.05)));',
+    '  }',
+    '  pool = pool/(1.+max(max(pool.r,pool.g),pool.b)*0.8);',
+    '  float onCastle = (cls > 0.5 && cls < 1.5) ? 0.25 : 1.0;',
+    '  float al = dot(alb, vec3(0.3,0.59,0.11));',
+    '  vec3 pt = pool/max(0.25, dot(pool, vec3(0.3,0.59,0.11)));',
+    '  float pl = dot(pool, vec3(0.3,0.59,0.11));',
+    '  col = mix(col, col*(0.75+0.55*pt), min(1., pl*2.0)*onCastle) + pool*(0.03+0.12*al)*onCastle;',
     '  float rs=0.; vec3 rc=vec3(0.);',
     '  for (int i=0;i<8;i++){ vec4 rp=uRip[i]; if (rp.w>0.001){ float d=length(p-rp.xy); float rad=rp.z*330.; float wd=9.+rp.z*30.; float ring=exp(-(d-rad)*(d-rad)/(wd*wd))*rp.w; rs+=ring; rc+=uRipC[i]*ring; } }',
     '  if (rs>0.001){ float k=min(rs,0.55)/rs; col += (alb*0.85*rs + rc*0.4)*k; }',
     '  float sh = dot(p, vec2(0.8,0.6)) - uSheen.x; float sheen = exp(-sh*sh/(uSheen.y*uSheen.y))*uSheen.z;',
     '  col += (0.25+0.75*alb)*sheen*(0.6+0.4*vn(p*0.05+rnd*20.));',
-    '  col += alb*idd.g*1.0 + (0.45+0.55*alb)*idd.r*0.9;',
-    '  if (idd.b > 0.002) col = mix(col, hueRot(col, idd.b*6.2832 + p.x*0.012 - p.y*0.008 + t*1.7)*1.08, min(1., idd.b*20.));',
+    '  col += col*pd.g*0.9 + (0.45+0.55*alb)*pd.r*0.95;',
+    '  if (uProg.y > 0.002 && cls > 0.5 && cls < 1.5) { float hh = p.x*0.006 - p.y*0.004 + t*0.6; vec3 rb = 0.5+0.5*cos(6.2832*(hh + vec3(0.,0.33,0.67))); float lm = dot(col, vec3(0.3,0.59,0.11)); col = mix(col, rb*(0.45+0.75*lm), min(1., uProg.y)*0.6); }',
+    // 室内（手前）に差す色の光：床側と外枠がその色に染まる
+    '  float yb = (p.y - uView.y)/uView.w;',
+    '  vec3 rt = uRoom.rgb / max(0.35, dot(uRoom.rgb, vec3(0.3,0.59,0.11)));',
+    '  vec3 roomTint = mix(vec3(1.), rt, min(0.6, uRoom.a));',
+    '  float roomW = smoothstep(0.55, 1.0, yb)*0.6 + (cls > 4.5 ? 0.8 : 0.0);',
+    '  col = mix(col, col*roomTint, min(1., roomW));',
     '  float m = max(col.r, max(col.g, col.b));',
     '  col = min(col, vec3(1.)) + vec3(max(m-1., 0.)*0.5);',
     '  vec3 leadC = vec3(0.05,0.035,0.06) + vec3(1.,.95,.8)*(rays*uShaft.y*0.05 + beam*0.07 + sheen*0.08);',
@@ -64,6 +90,8 @@ var GLR = (function () {
     '  vec3 h = texture2D(uHalo, vUv).rgb;',
     '  col += h*h*(0.08+0.16*sn)*cl*uTint;',
     '  col += vec3(1.,.96,.86)*(rays*uShaft.w*0.6 + beam*0.045);',
+    '  bc = bc/(1.+max(max(bc.r,bc.g),bc.b)*1.2);',
+    '  col += bc*0.5*onCastle;',
     '  gl_FragColor = vec4(min(col, vec3(1.)), 1.);',
     '}'
   ].join('\n');
@@ -100,6 +128,7 @@ var GLR = (function () {
     '  else if (vShape<1.5){ float cr = max(exp(-abs(q.x)*16.)*exp(-abs(q.y)*1.9), exp(-abs(q.y)*16.)*exp(-abs(q.x)*1.9)); a = cr + exp(-r*r*14.)*0.9; col = mix(col, vec3(1.), exp(-r*r*30.)); }',
     '  else if (vShape<2.5){ float an=atan(q.y,q.x); float sr=0.48+0.3*(0.5+0.5*cos(5.*an+1.5708)); a=smoothstep(sr*0.95, sr*0.8, r*1.15); col = mix(col, vec3(1.), smoothstep(0.35,0.,r)*0.6); float rim=smoothstep(sr*0.8,sr*0.9,r*1.15)*a; col=mix(col, col*0.35, rim*0.7); }',
     '  else if (vShape<3.5){ vec2 h=vec2(q.x,-q.y)*1.25; h.y+=0.3; float v=h.x*h.x+pow(h.y-pow(abs(h.x),0.66)*0.78,2.); a=smoothstep(0.66,0.54,v); col=mix(col, vec3(1.), smoothstep(0.25,0.,length(q-vec2(-0.25,-0.2)))*0.7); col=mix(col, col*0.4, smoothstep(0.48,0.62,v)*0.8); }',
+    '  else if (vShape>4.5){ a = smoothstep(1.0,0.86,r)*smoothstep(0.6,0.86,r)*0.9 + smoothstep(0.3,0.,length(q-vec2(-0.35,-0.35)))*0.9 + 0.08*smoothstep(0.9,0.5,r); col = mix(col, vec3(1.), 0.4); }',
     '  else { float v = abs(q.x)*1.1 + abs(q.y)*0.8 + q.x*q.y*0.3; a = smoothstep(0.82, 0.74, v); col = mix(col*0.25, col, smoothstep(0.78,0.62,v)); col = mix(col, vec3(1.), smoothstep(0.3,0.,length(q-vec2(-0.2,-0.2)))*0.6); }',
     '  gl_FragColor = vec4(col*a*(vShape>3.5?1.:1.), vCol.a*a);',
     '}'
@@ -140,9 +169,8 @@ var GLR = (function () {
     triBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, triBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     sprBuf = gl.createBuffer(); partBuf = gl.createBuffer();
-    texGlass = mkTex(gl.LINEAR); texInfo = mkTex(gl.NEAREST); texHalo = mkTex(gl.LINEAR); texId = mkTex(gl.NEAREST); texAtlas = mkTex(gl.LINEAR);
-    gl.bindTexture(gl.TEXTURE_2D, texId);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, idData);
+    texGlass = mkTex(gl.LINEAR); texInfo = mkTex(gl.NEAREST); texHalo = mkTex(gl.LINEAR); texPiece = mkTex(gl.NEAREST); texAtlas = mkTex(gl.LINEAR);
+    M.setPieces(PW * PH);
     M.gl = gl;
     return true;
   };
@@ -153,6 +181,15 @@ var GLR = (function () {
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
   }
+  /* ガラス片ごとのデータ（R:光る瞬間 G:明るさ B:種類 A:塗った度合い） */
+  M.setPieces = function (n) {
+    PH = Math.max(1, Math.ceil(n / PW));
+    if (pieceData.length !== PW * PH * 4) { pieceData = new Uint8Array(PW * PH * 4); M.pieceData = pieceData; }
+    gl.bindTexture(gl.TEXTURE_2D, texPiece);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, PW, PH, 0, gl.RGBA, gl.UNSIGNED_BYTE, pieceData);
+    return pieceData;
+  };
   M.uploadStatic = function (glass, info, halo) { up(texGlass, glass); up(texInfo, info); up(texHalo, halo); };
   M.uploadHalo = function (halo) { up(texHalo, halo); };
   M.uploadAtlas = function (atlas) { up(texAtlas, atlas, true); };
@@ -181,17 +218,18 @@ var GLR = (function () {
   M.render = function (S) {
     gl.viewport(0, 0, cv.width, cv.height);
     gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
-    // ID テーブル
-    gl.bindTexture(gl.TEXTURE_2D, texId);
+    // ガラス片データ
+    gl.bindTexture(gl.TEXTURE_2D, texPiece);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, idData);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, PW, PH, gl.RGBA, gl.UNSIGNED_BYTE, pieceData);
     // 背景ガラス
     gl.useProgram(progMain);
     common(progMain, S);
-    gl.uniform4fv(progMain.u.uWin, S.win); gl.uniform3fv(progMain.u.uWinC, S.winC);
+    gl.uniform4fv(progMain.u.uSec, S.sec); gl.uniform3fv(progMain.u.uSecC, S.secC); gl.uniform4fv(progMain.u.uSecO, S.secO);
     gl.uniform4fv(progMain.u.uRip, S.rip); gl.uniform3fv(progMain.u.uRipC, S.ripC);
-    gl.uniform4fv(progMain.u.uSheen, S.sheen);
-    [[texGlass, 'uGlass'], [texInfo, 'uInfo'], [texHalo, 'uHalo'], [texId, 'uIdTex']].forEach(function (b, i) {
+    gl.uniform4fv(progMain.u.uSheen, S.sheen); gl.uniform4fv(progMain.u.uProg, S.prog); gl.uniform4fv(progMain.u.uRoom, S.room);
+    gl.uniform2f(progMain.u.uPieceSize, PW, PH);
+    [[texGlass, 'uGlass'], [texInfo, 'uInfo'], [texHalo, 'uHalo'], [texPiece, 'uPiece']].forEach(function (b, i) {
       gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, b[0]); gl.uniform1i(progMain.u[b[1]], i);
     });
     gl.bindBuffer(gl.ARRAY_BUFFER, triBuf);

@@ -178,6 +178,78 @@ var Sprites = (function () {
     return parts;
   };
 
+  /* ---------- パレットのボタン（すべて色ガラスの絵だけ） ---------- */
+  function rrect(x0, y0, x1, y1, r) {
+    var p = [], n = 5;
+    [[x1 - r, y0 + r, -90], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, 90], [x0 + r, y0 + r, 180]].forEach(function (c) {
+      for (var i = 0; i <= n; i++) { var a = (c[2] + i * 90 / n) * U.deg; p.push([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]); }
+    });
+    return p;
+  }
+  SP.RAINBOW = ['#ff4d5e', '#ff9a2e', '#ffd83a', '#5ad66f', '#3ec0f0', '#8a5cf0'];
+  SP.buttonOps = function (kind, w, h, col, pat, seed) {
+    Scene.begin(seed);
+    var pane = rrect(1.5, 1.5, w - 1.5, h - 1.5, 5), pd = A.clipD(U.polyD(pane));
+    var cx = w / 2, cy = h / 2, R0 = Math.min(w, h) * 0.34;
+    function gem(r, c) {
+      var g = U.circlePoly(cx, cy, r, 32);
+      A.P(g, A.G(U.lighten(c, 0.45), U.darken(c, 0.12), 60), 0, { ta: 40, tk: 0.5, rim: 0.25, bub: 0, hot: [cx - r * 0.35, cy - r * 0.4, r * 0.55, 0.55] });
+      A.L(U.polyD(g), 2.2, null, true);
+    }
+    if (kind === 'color') {
+      var c = U.hex(col);
+      A.P(pane, A.G(U.lighten(c, 0.12), U.darken(c, 0.28), 70), 0, { ta: 60, tk: 1.1, rim: 0.3, bub: 0 });
+      gem(R0, c);
+    } else if (kind === 'rainbow') {
+      A.P(pane, A.G('#f4ecff', '#cfc4ee', 70), 0, { ta: 60, tk: 0.8, rim: 0.3, bub: 0 });
+      for (var i = 0; i < 6; i++) {
+        var a0 = -Math.PI / 2 + i * Math.PI / 3, a1 = a0 + Math.PI / 3;
+        var wg = A.wedge(cx, cy, a0, a1, R0);
+        A.P(wg, A.G(U.lighten(SP.RAINBOW[i], 0.3), SP.RAINBOW[i], 90), 0, { clip: [A.clipD(A.circD(cx, cy, R0))], ta: (a0 + a1) / 2 / U.deg, tk: 0.5, rim: 0.15, bub: 0 });
+        A.L(A.seg(cx, cy, cx + Math.cos(a0) * R0, cy + Math.sin(a0) * R0), 1.6);
+      }
+      A.L(U.circleD(cx, cy, R0), 2.2);
+      var sc = U.circlePoly(cx, cy, R0 * 0.28, 16); A.P(sc, A.G('#ffffff', '#fff2b0', 90), 0, { tk: 0.2, rim: 0.1, bub: 0 }); A.L(U.polyD(sc), 1.4, null, true);
+    } else if (kind === 'pattern') {
+      var base = col ? U.mix(col, [245, 240, 255], 0.72) : U.hex('#ece6fa');
+      A.P(pane, A.G(U.lighten(base, 0.2), U.darken(base, 0.12), 70), 0, { ta: 60, tk: 0.7, rim: 0.28, bub: 0 });
+      var mc = col ? U.hex(col) : U.hex('#9a7ce6'), mk = function (poly) { A.P(poly, A.G(U.lighten(mc, 0.35), U.darken(mc, 0.12), 70), 0, { tk: 0.4, rim: 0.2, bub: 0, hot: null }); A.L(U.polyD(poly), 1.8, null, true); };
+      if (pat === 0) { gem(R0 * 0.95, mc); }
+      else if (pat === 1) { [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { mk(U.circlePoly(cx + q[0] * R0 * 0.62, cy + q[1] * R0 * 0.55, R0 * 0.27, 16)); }); }
+      else if (pat === 2) { var st = []; for (var k = 0; k < 10; k++) { var a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? R0 * 0.48 : R0 * 1.12; st.push([cx + Math.cos(a) * rr, cy + 2 + Math.sin(a) * rr]); } mk(st); }
+      else if (pat === 3) { var hp = []; for (var q2 = 0; q2 <= 40; q2++) { var tq = q2 / 40 * Math.PI * 2; hp.push([cx + 16 * Math.pow(Math.sin(tq), 3) / 17 * R0 * 1.12, cy + 3 - (13 * Math.cos(tq) - 5 * Math.cos(2 * tq) - 2 * Math.cos(3 * tq) - Math.cos(4 * tq)) / 17 * R0 * 1.12]); } mk(hp); }
+      else if (pat === 4) { for (var b = -1; b <= 1; b++) { var x0 = cx + b * R0 * 0.8 - R0 * 0.22; mk([[x0 - R0 * 0.5, cy + R0], [x0 + R0 * 0.0, cy + R0], [x0 + R0 * 0.94, cy - R0], [x0 + R0 * 0.44, cy - R0]]); } }
+    } else if (kind === 'bubble') {
+      A.P(pane, A.G('#d8f2ff', '#8ccaf0', 70), 0, { ta: 60, tk: 0.8, rim: 0.28, bub: 0 });
+      [[cx - R0 * 0.35, cy + R0 * 0.25, R0 * 0.62], [cx + R0 * 0.55, cy - R0 * 0.35, R0 * 0.42], [cx + R0 * 0.62, cy + R0 * 0.62, R0 * 0.25]].forEach(function (b2) {
+        var bp = U.circlePoly(b2[0], b2[1], b2[2], 24);
+        A.P(bp, A.G('#ffffff', '#b8e4ff', 135), 0, { tk: 0.2, rim: 0.12, bub: 0, hot: [b2[0] - b2[2] * 0.35, b2[1] - b2[2] * 0.4, b2[2] * 0.5, 0.8] });
+        A.L(U.polyD(bp), 1.6, null, true);
+      });
+    }
+    A.L(U.polyD(pane), 3, null, true);
+    var ops = Scene.end();
+    return { ops: ops, bb: [0, 0, w, h], pivot: [w / 2, h] };
+  };
+
+  /* ---------- 青い小鳥（庭の住人） ---------- */
+  SP.birdBody = function (seed) {
+    Scene.begin(seed);
+    simple('M-9,1 C-9,-5 -3,-8 3,-7 C8,-6 10,-3 10,0 C10,4 5,7 -1,7 C-5,7 -8,5 -9,1 Z', '#4a8ef0', { ang: 60, tk: 0.5, lw: 1.6 });
+    simple('M-5,3 C-2,7 4,7 7,3 C4,5 -1,5 -5,3 Z', '#ffe9c0', { ang: 90, lw: 1.2 });
+    simple('M-9,0 L-15,-3 L-14,3 Z', '#2f6ad0', { lw: 1.4 });
+    simple('M10,-1 L15,0.5 L10,2 Z', '#ffb030', { lw: 1.1 });
+    ellipse(5.5, -2.5, 1.3, 1.3, 0, '#1c1438', { lw: 0.01, rim: 0, tk: 0 });
+    var ops = Scene.end();
+    return { ops: ops, bb: [-17, -10, 17, 10], pivot: [0, 0] };
+  };
+  SP.birdWing = function (seed) {
+    Scene.begin(seed);
+    simple('M-4,-2 C-2,-12 6,-14 8,-9 C6,-5 2,-2 -4,-2 Z', '#6aa8ff', { ang: 60, lw: 1.4 });
+    var ops = Scene.end();
+    return { ops: ops, bb: [-6, -16, 10, 1], pivot: [0, -2] };
+  };
+
   /* ---------- ヒントのゆび ---------- */
   SP.handOps = function () {
     Scene.begin(77);
