@@ -58,6 +58,12 @@ var Raster = (function () {
           });
         })();
       }
+      // 平均が中間灰になるよう補正（ソフトライトで全体が明るく偏らないように）
+      var id = x.getImageData(0, 0, TEX, TEX), dd = id.data, sum = 0;
+      for (var q = 0; q < dd.length; q += 4) sum += dd[q];
+      var shift = Math.round(sum / (dd.length / 4) - 128);
+      for (var q2 = 0; q2 < dd.length; q2 += 4) { var v2 = dd[q2] - shift; dd[q2] = dd[q2 + 1] = dd[q2 + 2] = v2 < 0 ? 0 : v2 > 255 ? 255 : v2; dd[q2 + 3] = 255; }
+      x.putImageData(id, 0, 0);
       out.push(c);
     }
     // 光の筋だけの透明テクスチャ（明るいハイライト用）
@@ -83,7 +89,7 @@ var Raster = (function () {
   function p2d(o) { return o.p2d || (o.p2d = new Path2D(o.d)); }
   function applyClips(ctx, clips) { if (clips) for (var i = 0; i < clips.length; i++) ctx.clip(p2d(clips[i]), clips[i].rule || 'nonzero'); }
 
-  function drawPiece(g, I, op, streaks) {
+  function drawPiece(g, I, op, streaks, Lc) {
     var path = p2d(op);
     g.save();
     applyClips(g, op.clip);
@@ -154,33 +160,33 @@ var Raster = (function () {
       I.fill(path);
       I.restore();
     }
+    if (Lc) { Lc.save(); applyClips(Lc, op.clip); Lc.fillStyle = '#000'; Lc.fill(path); Lc.restore(); }
   }
-  function drawLead(g, I, op) {
+  function drawLead(g, I, op, Lc) {
     var path = p2d(op);
     g.save(); applyClips(g, op.clip);
     g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = op.w; g.strokeStyle = '#120b16'; g.stroke(path);
     g.restore();
-    if (I) {
-      I.save(); applyClips(I, op.clip);
-      I.globalCompositeOperation = 'lighter';
-      I.lineJoin = 'round'; I.lineCap = 'round'; I.lineWidth = op.w; I.strokeStyle = 'rgb(255,0,0)'; I.stroke(path);
-      I.restore();
+    if (Lc) {
+      Lc.save(); applyClips(Lc, op.clip);
+      Lc.lineJoin = 'round'; Lc.lineCap = 'round'; Lc.lineWidth = op.w; Lc.strokeStyle = '#fff'; Lc.stroke(path);
+      Lc.restore();
     }
   }
 
   /* ops を描く。xf = {k, ox, oy} */
-  RS.paint = function (g, I, ops, xf, streaks, clipD) {
-    [g, I].forEach(function (c) { if (!c) return; c.save(); c.setTransform(xf.k, 0, 0, xf.k, -xf.ox * xf.k, -xf.oy * xf.k); if (clipD) c.clip(new Path2D(clipD)); });
+  RS.paint = function (g, I, ops, xf, streaks, clipD, Lc) {
+    [g, I, Lc].forEach(function (c) { if (!c) return; c.save(); c.setTransform(xf.k, 0, 0, xf.k, -xf.ox * xf.k, -xf.oy * xf.k); if (clipD) c.clip(new Path2D(clipD)); });
     var depth = 0;
     for (var i = 0; i < ops.length; i++) {
       var op = ops[i];
-      if (op.t === 'p') drawPiece(g, I, op, streaks);
-      else if (op.t === 'l') drawLead(g, I, op);
-      else if (op.t === 'push') { depth++; g.save(); g.clip(p2d(op)); if (I) { I.save(); I.clip(p2d(op)); } }
-      else if (op.t === 'pop') { depth--; g.restore(); if (I) I.restore(); }
+      if (op.t === 'p') drawPiece(g, I, op, streaks, Lc);
+      else if (op.t === 'l') drawLead(g, I, op, Lc);
+      else if (op.t === 'push') { depth++; [g, I, Lc].forEach(function (c) { if (c) { c.save(); c.clip(p2d(op)); } }); }
+      else if (op.t === 'pop') { depth--; [g, I, Lc].forEach(function (c) { if (c) c.restore(); }); }
     }
-    while (depth-- > 0) { g.restore(); if (I) I.restore(); }
-    g.restore(); if (I) I.restore();
+    while (depth-- > 0) { [g, I, Lc].forEach(function (c) { if (c) c.restore(); }); }
+    [g, I, Lc].forEach(function (c) { if (c) c.restore(); });
   };
 
   /* にじみ用の縮小ぼかし */

@@ -108,13 +108,19 @@ var Scene = (function () {
   function seg(x0, y0, x1, y1) { return 'M' + U.f1(x0) + ',' + U.f1(y0) + 'L' + U.f1(x1) + ',' + U.f1(y1); }
 
   function sat(c, k) { var h = U.rgb2hsl(U.hex(c)); return U.hsl2rgb(h[0], U.clamp(h[1] * k, 0, 1), h[2]); }
+  function hueShift(c, dh, dl) { var h = U.rgb2hsl(U.hex(c)); return U.hsl2rgb(h[0] + dh, U.clamp(h[1] * 1.08, 0, 1), U.clamp(h[2] + dl, 0, 1)); }
   /* ---------- 1. 外枠・背景タイル ---------- */
   var tiles;
   function tile(rect, key, isFrame, extra) {
     var t = TC[key], id = 100 + tiles.length;
-    var m = U.hex(t.m), a = sat(U.mix(m, t.a, 1.6), 1.15), b = sat(U.mix(m, t.b, 1.6), 1.15);
+    var m = U.hex(t.m), a = sat(U.mix(m, t.a, 1.5), 1.1), b = sat(U.mix(m, t.b, 1.5), 1.1);
     var poly = U.rect(rect[0], rect[1], rect[2], rect[3]);
-    P(poly, G(a, b, t.ang), id, { ta: t.ang + 90 + (R() - 0.5) * 70, tj: 20, tk: 1.25, th: 0.55, ts: 1.1 + R() * 0.6, rim: 0.3 });
+    var tcx = (rect[0] + rect[2]) / 2, tcy = (rect[1] + rect[3]) / 2, rad = Math.atan2(tcy - 300, tcx - 440);
+    var m1 = hueShift(U.mix(a, b, 0.33), 0.02 * (R() < 0.5 ? 1 : -1), 0.025), m2 = hueShift(U.mix(a, b, 0.68), -0.018, -0.03);
+    // 光源側の角をすこし明るく（逆光がにじむ）
+    var hx = U.clamp(440, rect[0], rect[2]), hy = U.clamp(300, rect[1], rect[3]);
+    P(poly, G(a, b, t.ang, { stops: [[0, a], [0.33, m1], [0.68, m2], [1, b]] }), id,
+      { ta: rad / U.deg + (R() - 0.5) * 20, tj: 16, tk: 1.3, th: 0.1, ts: 1.0 + R() * 0.5, rim: 0.32, hot: [hx, hy, Math.max(rect[2] - rect[0], rect[3] - rect[1]) * 0.8, 0.07] });
     if (extra) extra(id);
     L(poly, 6.6, null, true);
     tiles.push({ id: id, rect: rect, key: key, frame: !!isFrame, col: m, paint: U.vivid(U.mix(m, t.b, 0.3)), cx: (rect[0] + rect[2]) / 2, cy: (rect[1] + rect[3]) / 2 });
@@ -225,11 +231,11 @@ var Scene = (function () {
   var SPIRE_TIPS = [[486, 100], [390, 152], [327, 160], [540, 180], [267, 226], [598, 226], [420, 162], [452, 162]];
   function skyColor(px, py, r) {
     var s = S.SUN, dx = px - s[0], dy = py - s[1], d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx) / U.deg; // -90 = 上
-    var cen = U.hex('#fffad6'), mid = U.hex(pick(['#fff0bc', '#fff3c4', '#ffecb4', '#fdeec0'])), outer;
-    if (ang < -140 || ang > 150) outer = pick(['#fccb7c', '#fbc27a', '#fdd08a', '#f9c084', '#fbd29a', '#f8c8a0']);
-    else if (ang > -40 && ang < 40) outer = pick(['#fcca98', '#fbc690', '#fdd4a8', '#f8c4a0', '#fccc9c']);
-    else if (ang < -60 && ang > -120) outer = pick(['#fff0b8', '#ffeab0', '#fff4c4', '#ffe6a8']);
-    else outer = pick(['#fedda8', '#ffe2b0', '#fdd8a0', '#ffe0b4', '#fcd4b0']);
+    var cen = U.hex('#fff6c8'), mid = U.hex(pick(['#ffeaa6', '#ffe9ae', '#ffe4a0', '#fdeab4'])), outer;
+    if (ang < -140 || ang > 150) outer = pick(['#fcc874', '#fbbe72', '#fdc880', '#f9b87a', '#fbcc8e']);
+    else if (ang > -40 && ang < 40) outer = pick(['#fcc690', '#fbbe88', '#fdcc9c', '#f8bc96']);
+    else if (ang < -60 && ang > -120) outer = pick(['#ffeaa8', '#ffe49c', '#fff0b8']);
+    else outer = pick(['#fed79a', '#ffdca4', '#fdd294', '#ffdaa8']);
     var t = U.smooth(40, 250, d), c = t < 0.5 ? U.mix(cen, mid, t * 2) : U.mix(mid, outer, (t - 0.5) * 2);
     if (r < 0.12) c = U.mix(c, '#fbd0c8', 0.35); else if (r > 0.9) c = U.mix(c, '#fff2a8', 0.4);
     return U.jitter(c, R, 0.035);
@@ -237,13 +243,13 @@ var Scene = (function () {
   function sky() {
     var C = S.C, s = S.SUN, disc = clipD(circD(C[0], C[1], S.RR[4] + 1));
     var rays = [], a = -192;
-    while (a < 12) { rays.push(a * U.deg); a += 13 + R() * 6; }
+    while (a < 12) { rays.push(a * U.deg); a += 16 + R() * 6; }
     rays.push(14 * U.deg);
     var spireXs = SPIRE_TIPS.map(function (p) { return p; });
     for (var i = 0; i + 1 < rays.length; i++) {
       var w0 = rays[i], w1 = rays[i + 1], am = (w0 + w1) / 2;
       var poly = wedge(s[0], s[1], w0, w1, 700);
-      var rs = 150 + R() * 60, rs2 = R() < 0.5 ? 900 : rs + 70 + R() * 40;
+      var rs = 150 + R() * 60, rs2 = R() < 0.7 ? 900 : rs + 70 + R() * 40;
       var bands = [
         { clip: [disc, clipD(circD(s[0], s[1], rs))], r: rs * 0.6 },
         { clip: [disc, outsideCircle(s[0], s[1], rs), clipD(circD(s[0], s[1], rs2))], r: (rs + rs2) / 2 },
@@ -333,18 +339,18 @@ var Scene = (function () {
   }
   function backTrees() {
     var G0 = PAL.G, YG = PAL.YG, TE = PAL.TEAL, BT = PAL.BT, DG = PAL.DG;
-    cluster([[184, 316, 24, YG], [209, 300, 25, YG], [234, 318, 21, G0], [160, 350, 25, G0], [194, 340, 27, G0], [228, 350, 24, YG], [256, 366, 20, G0]], 70);
-    cluster([[114, 393, 24, TE], [142, 380, 26, TE], [172, 388, 25, BT], [204, 384, 23, TE], [234, 392, 21, TE], [262, 392, 18, DG]], 70);
-    cluster([[652, 304, 22, YG], [678, 294, 19, YG], [748, 300, 20, G0], [626, 346, 25, G0], [658, 330, 30, TE], [700, 320, 28, G0], [736, 328, 25, TE], [768, 342, 23, G0]], 70);
-    cluster([[638, 378, 30, TE], [688, 366, 34, DG], [738, 372, 32, TE], [782, 362, 26, G0], [612, 398, 22, DG]], 70);
-    cluster([[796, 334, 22, YG], [804, 370, 26, G0], [792, 404, 30, G0], [806, 436, 26, YG]], 70);
+    cluster([[196, 302, 15, YG], [214, 308, 15, YG], [186, 322, 17, G0], [210, 328, 19, G0], [234, 338, 17, YG], [196, 348, 19, G0], [250, 362, 14, G0]], 70);
+    cluster([[160, 383, 20, BT], [186, 376, 21, TE], [212, 384, 19, TE], [238, 393, 17, DG]], 70);
+    cluster([[655, 302, 19, YG], [676, 296, 15, YG], [636, 334, 20, G0], [664, 326, 22, G0], [694, 340, 20, G0]], 70);
+    cluster([[640, 372, 26, TE], [686, 366, 28, TE], [724, 376, 26, TE], [706, 396, 24, DG], [650, 398, 22, DG], [760, 404, 24, DG]], 70);
+    cluster([[788, 342, 20, YG], [798, 368, 24, YG], [784, 396, 26, G0], [804, 424, 26, YG]], 70);
   }
 
   /* ---------- 5. お城 ---------- */
   var CASTLE = {
-    light: ['#a890ec', '#c4b2f4', '#91a9ef', '#b4a0f0', '#a6bcf6', '#9c94ea'],
-    mid: ['#866acc', '#586dd6', '#7c78dc', '#9068c0', '#7486e0', '#ae80e5', '#6f62d0'],
-    dark: ['#664fb0', '#5d58e1', '#50407e', '#5a48a8', '#4b60d0', '#5a3c9c'],
+    light: ['#a0b0f6', '#b0bcfa', '#91a9ef', '#a898ee', '#9cc0f8', '#94a0ee'],
+    mid: ['#7280e6', '#586dd6', '#7c78dc', '#8466c8', '#6c88e6', '#9c7ae0', '#6566d6'],
+    dark: ['#5848c0', '#5d58e1', '#4c3e90', '#5444a8', '#4b60d0', '#58389a'],
     pink: ['#c89ae8', '#d4a6ee', '#b88ee2', '#e0a8d8'],
     cap: ['#b97cd4', '#d8b5ed', '#8e82d4', '#c890e0', '#a070c8', '#d4a2e6'],
     gold: ['#fff09a', '#ffd04a', '#ffda60', '#f4a628']
@@ -358,7 +364,7 @@ var Scene = (function () {
       var ct = U.centroid(cell), side = (ct[0] - cx) / (w / 2 + 1e-6); // -1 左 … 1 右
       var u = R() + (o.bias || 0) - side * 0.22;
       var c = u > 0.74 ? pick(CASTLE.light) : u > 0.3 ? pick(CASTLE.mid) : pick(CASTLE.dark);
-      if (R() < (o.pinkP === undefined ? 0.1 : o.pinkP)) c = pick(CASTLE.pink);
+      if (R() < (o.pinkP === undefined ? 0.06 : o.pinkP)) c = pick(CASTLE.pink);
       c = U.jitter(c, R, 0.05);
       P(cell, G(U.lighten(c, 0.16), U.darken(c, 0.04), 60 + R() * 60), id, { clip: [pd], curvy: 0.07, ta: R() * 180, tk: 0.85, rim: 0.16, hot: R() < 0.18 ? [ct[0] - 3, ct[1] - 3, spacing * 0.6, 0.22] : null });
       L(U.curvyD(cell, 0.07), 1.8, [pd]);
@@ -572,7 +578,7 @@ var Scene = (function () {
     }
   }
   function frontBushes() {
-    [[118, 446, 50, PAL.FYG], [200, 430, 44, PAL.FG], [246, 410, 27, PAL.FYG], [370, 400, 26, PAL.LG], [508, 398, 25, PAL.LG],
+    [[118, 446, 50, PAL.FYG], [200, 430, 44, PAL.FG], [272, 406, 24, PAL.FG], [370, 400, 26, PAL.LG], [508, 398, 25, PAL.LG],
       [790, 440, 30, PAL.FG], [770, 480, 22, PAL.FYG]].forEach(function (b) { bump(b[0], b[1], b[2], b[3], 70, { lw: 3.2 }); });
   }
 

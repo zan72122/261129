@@ -3,7 +3,7 @@
 (function () {
   var cv = document.getElementById('gl');
   var W = 0, H = 0, dpr = 1, F, K, VIEW;
-  var built, glassC, infoC, haloC, gctx, ictx, infoData, streaks;
+  var built, glassC, infoC, leadC, haloC, gctx, ictx, lctx, infoData, streaks;
   var atlasC, actx, AW = 2048, AH = 0;
   var ready = false;
   var T0 = performance.now(), now = 0, last = 0;
@@ -42,29 +42,38 @@
   function buildStatic() {
     built = Scene.build(F);
     tiles = built.tiles;
-    glassC = canvas(W, H); infoC = canvas(W, H, true);
-    gctx = glassC.ctx; ictx = infoC.ctx;
+    glassC = canvas(W, H); infoC = canvas(W, H, true); leadC = canvas(W, H, true);
+    gctx = glassC.ctx; ictx = infoC.ctx; lctx = leadC.ctx;
     ictx.fillStyle = '#000'; ictx.fillRect(0, 0, W, H);
-    Raster.paint(gctx, ictx, built.ops, { k: K, ox: F.x0, oy: F.y0 }, streaks);
+    lctx.fillStyle = '#000'; lctx.fillRect(0, 0, W, H);
+    Raster.paint(gctx, ictx, built.ops, { k: K, ox: F.x0, oy: F.y0 }, streaks, null, lctx);
     wins.forEach(function (o, i) { if (o.st) paintWindowRaster(i, true); });
     haloC = Raster.makeHalo(glassC, haloC);
-    infoData = ictx.getImageData(0, 0, W, H).data;
-    GLR.uploadStatic(glassC, infoC, haloC);
+    var img = mergeLead(0, 0, W, H);
+    infoData = img.data;
+    GLR.uploadStatic(glassC, img, haloC);
   }
   function devRect(bb, pad) {
     var x0 = Math.max(0, Math.floor((bb[0] - pad - F.x0) * K)), y0 = Math.max(0, Math.floor((bb[1] - pad - F.y0) * K));
     var x1 = Math.min(W, Math.ceil((bb[2] + pad - F.x0) * K)), y1 = Math.min(H, Math.ceil((bb[3] + pad - F.y0) * K));
     return [x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)];
   }
+  /* 鉛線マスク（別キャンバス）を情報テクスチャの R に合成 */
+  function mergeLead(x, y, w, h) {
+    var img = ictx.getImageData(x, y, w, h), d = img.data, ld = lctx.getImageData(x, y, w, h).data;
+    for (var i = 0; i < d.length; i += 4) { d[i] = ld[i]; d[i + 3] = 255; }
+    ictx.putImageData(img, x, y);
+    return img;
+  }
   var haloDirty = 0;
   function paintWindowRaster(i, noUpload) {
     var o = wins[i], w = o.w;
     var ops = Scene.windowOps(w, o.st);
-    Raster.paint(gctx, ictx, ops, { k: K, ox: F.x0, oy: F.y0 }, streaks, w.d);
+    Raster.paint(gctx, ictx, ops, { k: K, ox: F.x0, oy: F.y0 }, streaks, w.d, lctx);
     if (noUpload) return;
     var r = devRect([w.x0, w.y0, w.x1, w.y1], 3);
     GLR.subUpload('glass', r[0], r[1], gctx.getImageData(r[0], r[1], r[2], r[3]));
-    var idImg = ictx.getImageData(r[0], r[1], r[2], r[3]);
+    var idImg = mergeLead(r[0], r[1], r[2], r[3]);
     GLR.subUpload('info', r[0], r[1], idImg);
     for (var y = 0; y < r[3]; y++) infoData.set(idImg.data.subarray(y * r[2] * 4, (y + 1) * r[2] * 4), ((r[1] + y) * W + r[0]) * 4);
     haloDirty = 0.25;
@@ -73,6 +82,15 @@
     var px = Math.round((x - F.x0) * K), py = Math.round((y - F.y0) * K);
     if (px < 0 || py < 0 || px >= W || py >= H) return { id: 0, lead: 0 };
     var o = (py * W + px) * 4;
+    if (infoData[o] > 100) {
+      var rr = Math.ceil(4 * K);
+      for (var r2 = 1; r2 <= rr; r2++) for (var a2 = 0; a2 < 8; a2++) {
+        var qx = px + Math.round(Math.cos(a2 * 0.785) * r2), qy = py + Math.round(Math.sin(a2 * 0.785) * r2);
+        if (qx < 0 || qy < 0 || qx >= W || qy >= H) continue;
+        var q = (qy * W + qx) * 4;
+        if (infoData[q] < 40) return { id: infoData[q + 1], lead: infoData[o] };
+      }
+    }
     return { id: infoData[o + 1], lead: infoData[o] };
   }
 
@@ -309,8 +327,8 @@
   function uniMat(name) {
     var u = uni, t = now;
     var m;
-    if (name === 'head') m = mAbout(607, 372, u.head.x * 0.35 + Math.sin(t * 0.7) * 0.03 + Math.sin(t * 1.6) * 0.008);
-    else if (name === 'mane') m = mAbout(606, 342, u.head.x * 0.25 + Math.sin(t * 1.1 + 0.5) * 0.04);
+    if (name === 'head') m = mAbout(607, 374, u.head.x * 0.35 + Math.sin(t * 0.7) * 0.03 + Math.sin(t * 1.6) * 0.008, 0.9, 0.9, 1, 2);
+    else if (name === 'mane') m = mAbout(606, 342, u.head.x * 0.25 + Math.sin(t * 1.1 + 0.5) * 0.04, 0.95, 0.95, 1, 3);
     else if (name === 'tail') m = mAbout(689, 400, u.tail.x * 0.4 + Math.sin(t * 0.9) * 0.07 + Math.sin(t * 2.3) * 0.025);
     else if (name === 'raised') m = mAbout(602, 420, u.leg.x * 0.4 + Math.sin(t * 0.8) * 0.05);
     else if (name === 'body') { var b = Math.sin(t * 1.55); m = mAbout(645, 433, 0, 1 + b * 0.006, 1 + b * 0.014); }
@@ -403,7 +421,11 @@
     });
     return best;
   }
-  function hitUnicorn(x, y) { var m = uniRoot; return x > 560 && x < 728 && y > 315 && y < 492 && !(x < 590 && y < 330) && !(x > 700 && y < 386); }
+  function hitUnicorn(x, y) {
+    function el(cx, cy, rx, ry) { var dx = (x - cx) / rx, dy = (y - cy) / ry; return dx * dx + dy * dy < 1; }
+    return el(588, 362, 24, 26) || el(646, 414, 56, 24) || (x > 588 && x < 700 && y > 420 && y < 492) || el(712, 425, 22, 44) || el(622, 372, 18, 28);
+  }
+  function exactWindow(x, y) { for (var i = 0; i < wins.length; i++) { var w = wins[i].w; if (x > w.x0 - 3 && x < w.x1 + 3 && y > w.y0 - 3 && y < w.y1 + 3) return i; } return -1; }
   function hitButterfly(x, y) { for (var i = 0; i < butterflies.length; i++) { var b = butterflies[i]; if (!b.hidden && Math.hypot(b.x - x, b.y - y) < 26) return b; } return null; }
   function hitFlower(x, y) {
     var best = null, bd = 1e9;
@@ -446,7 +468,7 @@
     var st = downs[pid];
     if (first) {
       var b = hitButterfly(x, y); if (b) { tapButterfly(b); st.mode = 'other'; return; }
-      if (hitUnicorn(x, y)) { tapUnicorn(x, y); st.mode = 'other'; return; }
+      if (exactWindow(x, y) < 0 && hitUnicorn(x, y)) { tapUnicorn(x, y); st.mode = 'other'; return; }
     }
     var reg = regionAt(x, y), id = reg.id;
     // 窓
@@ -657,9 +679,10 @@
     var preTop = sprN;
     if (hint.a > 0.02 && hint.tgt) {
       var press = Math.max(0, Math.sin(hint.t * 4.5)), hp = SPR.handPivot;
-      var hm = mMul([1, 0, 0, 1, hint.tgt[0] - hp[0], hint.tgt[1] - hp[1] + 4 + press * 7], mAbout(hp[0], hp[1], -0.35, 0.8, 0.8));
+      var hm = mMul([1, 0, 0, 1, hint.tgt[0] - hp[0], hint.tgt[1] - hp[1] + 5 + press * 9], mAbout(hp[0], hp[1], -0.35, 1.15, 1.15));
       pushSpr(SPR.hand, hm, hint.a);
-      if (press > 0.97 && Math.random() < 0.5) sparkle(hint.tgt[0], hint.tgt[1], 6, [1, 1, 0.85], 0.4, { shape: 1, env: 'fade' });
+      if (press > 0.985 && !hint.pressed) { hint.pressed = true; addRipple(hint.tgt[0], hint.tgt[1] - 4, [1, 0.95, 0.7], 0.35); for (var hq = 0; hq < 5; hq++) sparkle(hint.tgt[0], hint.tgt[1] - 4, 5, [1, 1, 0.85], 0.5, { vx: Math.cos(hq * 1.26) * 50, vy: Math.sin(hq * 1.26) * 50, shape: 1, env: 'fade' }); }
+      if (press < 0.5) hint.pressed = false;
     }
     topN = sprN - preTop;
 
@@ -726,7 +749,8 @@
     window.__g13 = {
       paint: function (i, ti, p) { if (ti !== undefined) brush = ti; paintWindow(i); if (p !== undefined) { wins[i].st.p = p; paintWindowRaster(i); } },
       celebrate: celebrate, wins: wins, tiles: function () { return tiles; }, select: selectTile, tapAt: function (x, y) { downs.t = { lastWin: -1, lastSeg: -1 }; tapAt(x, y, true, 't'); },
-      state: function () { return { now: now, party: party, brush: brush, parts: parts.length }; }
+      state: function () { return { now: now, party: party, brush: brush, parts: parts.length, painted: wins.map(function (o) { return o.st ? o.st.p : -1; }).join(','), AW: AW, AH: AH }; },
+      region: function (x, y) { return regionAt(x, y); }
     };
   }
   var rt = 0;

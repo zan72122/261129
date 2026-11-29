@@ -62,7 +62,7 @@ var GLR = (function () {
     '  vec3 leadC = vec3(0.05,0.035,0.06) + vec3(1.,.95,.8)*(rays*uShaft.y*0.05 + beam*0.07 + sheen*0.08);',
     '  col = mix(col, leadC, smoothstep(0.12, 0.88, lead));',
     '  vec3 h = texture2D(uHalo, vUv).rgb;',
-    '  col += h*h*(0.09+0.05*sn)*cl*uTint;',
+    '  col += h*h*(0.08+0.16*sn)*cl*uTint;',
     '  col += vec3(1.,.96,.86)*(rays*uShaft.w*0.6 + beam*0.045);',
     '  gl_FragColor = vec4(min(col, vec3(1.)), 1.);',
     '}'
